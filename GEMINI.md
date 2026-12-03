@@ -18,6 +18,8 @@ SIATA Mobile adalah aplikasi tabungan sekolah/koperasi untuk Android & iPhone. A
 - Android SDK di `%LOCALAPPDATA%\Android\Sdk`: platforms 34, 35 & 36, build-tools 34.0.0, 35.0.0 & 36.0.0, NDK 28.2.13676358, emulator AVD `siata_pixel` (Android 16, x86_64, WHPX).
 - `sdkmanager` sudah usang di versi ini, sehingga Gradle tidak bisa memasang paket sendiri. Bila build meminta paket SDK lain, **berhenti dan laporkan** nama paketnya. Pemilik proyek akan memasangnya dengan `android sdk install <paket>/<versi>` (format pakai garis miring, contoh `ndk/28.2.13676358`).
 - Jalankan aplikasi: `flutter emulators --launch siata_pixel`, lalu `flutter run`.
+- Code generator drift: `dart run build_runner build --delete-conflicting-outputs --force-jit`. Mode AOT bawaan macet di mesin ini.
+- SQLite dibundel oleh `sqlite3` 3.x lewat build hook. Jangan tambahkan `sqlite3_flutter_libs` atau `sqlite3` secara manual.
 
 ## Aturan mutlak
 1. Kerjakan **hanya fase yang diminta** di prompt. Jangan mencicil fase berikutnya.
