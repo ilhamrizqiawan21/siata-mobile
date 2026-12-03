@@ -30,6 +30,7 @@ SIATA Mobile adalah aplikasi tabungan sekolah/koperasi untuk Android & iPhone. A
 8. Tidak ada network, Firebase, analytics, iklan, atau login online. Jangan membawa nomor telepon, URL, atau serial vendor asli (ARCHITECTURE §12).
 9. Sebelum selesai, jalankan `dart format .`, `flutter analyze` (harus 0 issue), dan `flutter test` (harus semua lulus). Kalau gagal, perbaiki dulu. Jangan melaporkan selesai.
 10. Jangan menghapus atau menulis ulang kode fase sebelumnya kecuali diminta. Bila perlu mengubahnya, sebutkan di laporan beserta alasannya.
+11. **Jangan commit atau push.** Pemilik proyek yang melakukannya setelah memeriksa hasil. Repo GitHub-nya publik: jangan pernah menyalin isi `RE-SPEC/` (disassembly, dokumen vendor) ke dalam `siata_mobile/` atau ke komentar kode, kecuali teks UI dan gambar yang memang dibutuhkan aplikasi.
 
 ## Konvensi kode
 - Dart 3, null-safety, `analysis_options.yaml` memakai `package:flutter_lints/flutter.yaml` + `strict-casts`, `strict-raw-types`, `strict-inference`.
