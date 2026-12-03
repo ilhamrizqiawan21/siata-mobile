@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/router.dart';
+import 'core/theme/app_theme.dart';
 
 class SiataApp extends ConsumerWidget {
   const SiataApp({super.key});
@@ -13,6 +14,7 @@ class SiataApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
       title: 'SIATA',
+      theme: ref.watch(themeProvider),
       locale: const Locale('id', 'ID'),
       localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
         GlobalMaterialLocalizations.delegate,

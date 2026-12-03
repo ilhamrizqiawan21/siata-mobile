@@ -4,6 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/result.dart';
 import '../../core/session.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/gradient_header.dart';
+import '../../core/widgets/lv_button.dart';
+import '../../core/widgets/number_field.dart';
 import '../../core/widgets/siata_dialogs.dart';
 import 'auth_service.dart';
 
@@ -21,14 +25,7 @@ class _TellerScreenState extends ConsumerState<TellerScreen> {
   @override
   void initState() {
     super.initState();
-    _focus.addListener(() {
-      if (_focus.hasFocus) {
-        _name.selection = TextSelection(
-          baseOffset: 0,
-          extentOffset: _name.text.length,
-        );
-      }
-    });
+    attachSelectAll(_focus, _name);
     SessionNotifier.loadLastTeller().then((String last) {
       if (mounted) _name.text = last;
     });
@@ -60,8 +57,11 @@ class _TellerScreenState extends ConsumerState<TellerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = SiataColors.of(context);
     return Scaffold(
       appBar: AppBar(
+        foregroundColor: colors.foreColor,
+        flexibleSpace: const GradientHeader(height: double.infinity),
         title: const Text('Teller'),
         automaticallyImplyLeading: false,
       ),
@@ -83,7 +83,7 @@ class _TellerScreenState extends ConsumerState<TellerScreen> {
                 ),
                 const SizedBox(width: 12),
                 SizedBox(
-                  width: 180,
+                  width: 190,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
@@ -95,8 +95,12 @@ class _TellerScreenState extends ConsumerState<TellerScreen> {
                         autofocus: true,
                         textInputAction: TextInputAction.done,
                         onSubmitted: (String _) => _ok(),
+                        style: const TextStyle(color: Colors.black),
+                        cursorColor: Colors.black,
                         decoration: const InputDecoration(
                           isDense: true,
+                          filled: true,
+                          fillColor: Colors.white,
                           border: OutlineInputBorder(),
                         ),
                       ),
@@ -104,16 +108,18 @@ class _TellerScreenState extends ConsumerState<TellerScreen> {
                       Row(
                         children: <Widget>[
                           Expanded(
-                            child: ElevatedButton(
+                            child: LvButton(
+                              caption: '&O K',
+                              height: 38,
                               onPressed: _ok,
-                              child: const Text('O K'),
                             ),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: ElevatedButton(
+                            child: LvButton(
+                              caption: '&Close',
+                              height: 38,
                               onPressed: _close,
-                              child: const Text('Close'),
                             ),
                           ),
                         ],

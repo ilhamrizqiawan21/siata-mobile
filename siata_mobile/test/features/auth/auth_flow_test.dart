@@ -5,12 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:siata_mobile/app.dart';
 import 'package:siata_mobile/core/db/app_database.dart';
+import 'package:siata_mobile/features/home/home_shell.dart';
 
 Future<AppDatabase> _pumpApp(WidgetTester tester) async {
   await initializeDateFormatting('id_ID');
   final db = AppDatabase.memory();
   addTearDown(() async {
     await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
     await db.close();
   });
   await tester.pumpWidget(
@@ -29,7 +31,7 @@ void main() {
   testWidgets('redirects to login when not logged in', (tester) async {
     await _pumpApp(tester);
     expect(find.text('Login'), findsOneWidget);
-    expect(find.text('HOME'), findsNothing);
+    expect(find.byType(HomeShell), findsNothing);
   });
 
   testWidgets('wrong password shows error', (tester) async {
@@ -60,10 +62,11 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Ani');
     await tester.tap(find.text('O K'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('HOME'), findsNothing); // splash
+    expect(find.byType(HomeShell), findsNothing); // splash
     await tester.pump(const Duration(milliseconds: 1600));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('HOME'), findsOneWidget);
+    expect(find.byType(HomeShell), findsOneWidget);
+    expect(find.text('Teller: Ani'), findsOneWidget);
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('LAST_TELLER'), 'Ani');

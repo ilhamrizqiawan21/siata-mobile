@@ -8,8 +8,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/format/dates.dart';
 import '../../core/result.dart';
 import '../../core/session.dart';
+import '../../core/widgets/lv_button.dart';
+import '../../core/widgets/number_field.dart';
 import '../../core/widgets/siata_dialogs.dart';
 import 'auth_service.dart';
+
+// Original form size in twips (frmLogin1.frm.txt ClientWidth/ClientHeight).
+const double _formW = 6000;
+const double _formH = 4530;
+const double _bgW = 400;
+const double _bgH = 303;
+const Color _red = Color(0xFFC00000);
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -29,17 +38,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   void initState() {
     super.initState();
-    _userFocus.addListener(() => _selectAllOnFocus(_userFocus, _user));
-    _passFocus.addListener(() => _selectAllOnFocus(_passFocus, _pass));
+    attachSelectAll(_userFocus, _user);
+    attachSelectAll(_passFocus, _pass);
     _timer = Timer.periodic(const Duration(seconds: 1), (Timer _) {
       if (mounted) setState(() => _now = DateTime.now());
     });
-  }
-
-  void _selectAllOnFocus(FocusNode node, TextEditingController c) {
-    if (node.hasFocus) {
-      c.selection = TextSelection(baseOffset: 0, extentOffset: c.text.length);
-    }
   }
 
   @override
@@ -82,162 +85,226 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final instansi = ref.watch(instansiProvider).value ?? '';
     final time = '${_two(_now.hour)}:${_two(_now.minute)}:${_two(_now.second)}';
-    const white = TextStyle(color: Colors.white, fontSize: 13);
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          Image.asset(
-            'assets/images/frmLogin1_frmLogin1_004.jpg',
-            fit: BoxFit.cover,
-            errorBuilder: (BuildContext c, Object e, StackTrace? s) =>
-                const ColoredBox(color: Colors.black),
-          ),
-          SafeArea(
-            child: Column(
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: <Widget>[
-                        Text(fmtTglPanjang(_now), style: white),
-                        Text(time, style: white),
-                      ],
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints box) {
+            // Render the background with BoxFit.contain semantics.
+            final scale = (box.maxWidth / _bgW) < (box.maxHeight / _bgH)
+                ? box.maxWidth / _bgW
+                : box.maxHeight / _bgH;
+            final w = _bgW * scale;
+            final h = _bgH * scale;
+            final sx = w / _formW;
+            final sy = h / _formH;
+            Widget at(
+              double l,
+              double t,
+              double width,
+              double height,
+              Widget child,
+            ) => Positioned(
+              left: l * sx,
+              top: t * sy,
+              width: width * sx,
+              height: height * sy,
+              child: child,
+            );
+            final fieldFont = (375 * sy * 0.55).clamp(10.0, 18.0);
+            final btnH = 465 * sy;
+            final labelStyle = TextStyle(
+              color: Colors.white,
+              fontSize: (h * 0.035).clamp(10.0, 14.0),
+            );
+            return Center(
+              child: SizedBox(
+                width: w,
+                height: h,
+                child: Stack(
+                  clipBehavior: Clip.hardEdge,
+                  children: <Widget>[
+                    Positioned.fill(
+                      child: Image.asset(
+                        'assets/images/frmLogin1_frmLogin1_004.jpg',
+                        fit: BoxFit.fill,
+                        errorBuilder: (
+                          BuildContext c,
+                          Object e,
+                          StackTrace? s,
+                        ) => const ColoredBox(color: Colors.black),
+                      ),
                     ),
-                  ),
-                ),
-                Expanded(
-                  child: Center(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(16),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 420),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: <Widget>[
-                            Image.asset(
-                              'assets/images/frmLogin1_Image1_008.gif',
-                              width: 90,
-                              errorBuilder: (
-                                BuildContext c,
-                                Object e,
-                                StackTrace? s,
-                              ) => const SizedBox(width: 90),
+                    at(
+                      165,
+                      0,
+                      480,
+                      480,
+                      Image.asset(
+                        'assets/images/frmLogin1_Image1_008.gif',
+                        fit: BoxFit.fill,
+                        errorBuilder: (
+                          BuildContext c,
+                          Object e,
+                          StackTrace? s,
+                        ) => const SizedBox.shrink(),
+                      ),
+                    ),
+                    Positioned(
+                      right: 6,
+                      top: 2,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: <Widget>[
+                          Text(fmtTglPanjang(_now), style: labelStyle),
+                          Text(time, style: labelStyle),
+                        ],
+                      ),
+                    ),
+                    at(
+                      3600,
+                      1800,
+                      2055,
+                      375,
+                      _field(
+                        controller: _user,
+                        focus: _userFocus,
+                        tip: 'Username',
+                        font: fieldFont,
+                        action: TextInputAction.next,
+                        onSubmitted: (String _) => _passFocus.requestFocus(),
+                      ),
+                    ),
+                    at(
+                      3600,
+                      2539,
+                      2055,
+                      360,
+                      _field(
+                        controller: _pass,
+                        focus: _passFocus,
+                        tip: 'Password',
+                        font: fieldFont,
+                        obscure: true,
+                        action: TextInputAction.done,
+                        onSubmitted: (String _) => _login(),
+                      ),
+                    ),
+                    at(
+                      3240,
+                      3120,
+                      1095,
+                      465,
+                      LvButton(
+                        caption: '&Login',
+                        height: btnH,
+                        fontSize: (btnH * 0.45).clamp(10.0, 14.0),
+                        onPressed: _login,
+                      ),
+                    ),
+                    at(
+                      4560,
+                      3120,
+                      1095,
+                      465,
+                      LvButton(
+                        caption: '&Cancel',
+                        height: btnH,
+                        fontSize: (btnH * 0.45).clamp(10.0, 14.0),
+                        onPressed: () => SystemNavigator.pop(),
+                      ),
+                    ),
+                    Positioned(
+                      right: 8 + 0.0,
+                      top: 3680 * sy,
+                      child: Tooltip(
+                        message: 'Bantuan',
+                        child: GestureDetector(
+                          onTap: () => showInfo(
+                            context,
+                            'Login',
+                            'Username : admin\nPassword : admin\nuntuk ganti Password\nubah di PENGATURAN',
+                          ),
+                          child: Container(
+                            width: 28,
+                            height: 28,
+                            decoration: const BoxDecoration(
+                              color: _red,
+                              shape: BoxShape.circle,
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(child: _form(context)),
-                          ],
+                            alignment: Alignment.center,
+                            child: const Icon(
+                              Icons.question_mark,
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-                Container(
-                  width: double.infinity,
-                  color: const Color(0xFFC00000),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
-                  child: Text(
-                    instansi,
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(
-                      color: Color(0xFFFFFF00),
-                      fontWeight: FontWeight.bold,
-                      fontStyle: FontStyle.italic,
-                      fontSize: 15,
+                    at(
+                      0,
+                      4200,
+                      _formW,
+                      300,
+                      Container(
+                        color: _red,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        alignment: Alignment.centerRight,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            instansi,
+                            style: const TextStyle(
+                              color: Color(0xFFFFFF00),
+                              fontWeight: FontWeight.w900,
+                              fontStyle: FontStyle.italic,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-        ],
+              ),
+            );
+          },
+        ),
       ),
-    );
-  }
-
-  Widget _form(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        _field(
-          controller: _user,
-          focus: _userFocus,
-          hint: 'Username',
-          icon: Icons.person,
-          action: TextInputAction.next,
-          onSubmitted: (String _) => _passFocus.requestFocus(),
-        ),
-        const SizedBox(height: 12),
-        _field(
-          controller: _pass,
-          focus: _passFocus,
-          hint: 'Password',
-          icon: Icons.lock,
-          obscure: true,
-          action: TextInputAction.done,
-          onSubmitted: (String _) => _login(),
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: ElevatedButton(
-                onPressed: _login,
-                child: const Text('Login'),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: ElevatedButton(
-                onPressed: () => SystemNavigator.pop(),
-                child: const Text('Cancel'),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Bantuan',
-              icon: const Icon(Icons.help_outline, color: Colors.white),
-              onPressed: () => showInfo(
-                context,
-                'Login',
-                'Username : admin\nPassword : admin\nuntuk ganti Password\nubah di PENGATURAN',
-              ),
-            ),
-          ],
-        ),
-      ],
     );
   }
 
   Widget _field({
     required TextEditingController controller,
     required FocusNode focus,
-    required String hint,
-    required IconData icon,
+    required String tip,
+    required double font,
     required TextInputAction action,
     required ValueChanged<String> onSubmitted,
     bool obscure = false,
   }) {
-    return TextField(
-      controller: controller,
-      focusNode: focus,
-      obscureText: obscure,
-      textInputAction: action,
-      onSubmitted: onSubmitted,
-      decoration: InputDecoration(
-        hintText: hint,
-        prefixIcon: Icon(icon, color: const Color(0xFFC00000)),
-        filled: true,
-        fillColor: Colors.white,
-        isDense: true,
-        border: InputBorder.none,
+    return Tooltip(
+      message: tip,
+      child: ColoredBox(
+        color: Colors.white,
+        child: Align(
+          alignment: Alignment.center,
+          child: TextField(
+            controller: controller,
+            focusNode: focus,
+            obscureText: obscure,
+            textInputAction: action,
+            onSubmitted: onSubmitted,
+            style: TextStyle(color: Colors.black, fontSize: font),
+            cursorColor: Colors.black,
+            decoration: const InputDecoration(
+              isDense: true,
+              border: InputBorder.none,
+              contentPadding: EdgeInsets.symmetric(horizontal: 4),
+            ),
+          ),
+        ),
       ),
     );
   }

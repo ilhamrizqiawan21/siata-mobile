@@ -5,7 +5,39 @@ import 'package:material_ui/material_ui.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/splash_screen.dart';
 import '../features/auth/teller_screen.dart';
+import '../features/home/home_shell.dart';
+import '../features/home/placeholder_screen.dart';
 import 'session.dart';
+
+// Screens built in later phases (ARCHITECTURE §8) show a placeholder for now.
+const Map<String, String> _placeholderRoutes = <String, String>{
+  '/nasabah': 'Data Nasabah',
+  '/nasabah/form': 'Form Nasabah',
+  '/kelas': 'Kelas',
+  '/tabungan': 'Transaksi Tabungan',
+  '/bank': 'Transaksi Bank',
+  '/neraca': 'Neraca Keuangan',
+  '/grafik': 'Grafik Saldo Nasabah',
+  '/peminjam': 'Data Peminjam',
+  '/peminjam/form': 'Form Peminjam',
+  '/pinjaman': 'Transaksi Pinjaman',
+  '/bayar': 'Pembayaran Pinjaman',
+  '/cetak/buku': 'Cetak Buku',
+  '/cetak/master': 'Master Buku',
+  '/cetak/struk': 'Struk',
+  '/setting-print': 'Setting Print',
+  '/laporan/harian': 'Laporan Harian',
+  '/laporan/bank': 'Laporan Transaksi Bank',
+  '/laporan/bayar': 'Laporan Pembayaran',
+  '/laporan/siswa': 'Laporan Transakssi Pernasabah',
+  '/laporan/kelas': 'Laporan Kelas',
+  '/laporan/pinjaman': 'Laporan Pinjaman',
+  '/pengaturan': 'Pengaturan',
+  '/tema': 'Thema',
+  '/backup': 'Backup Restore',
+  '/about': 'About',
+  '/exit': 'Exit',
+};
 
 final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
   final refresh = ValueNotifier<int>(0);
@@ -44,9 +76,14 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
       ),
       GoRoute(
         path: '/home',
-        builder: (BuildContext c, GoRouterState s) =>
-            const Scaffold(body: Center(child: Text('HOME'))),
+        builder: (BuildContext c, GoRouterState s) => const HomeShell(),
       ),
+      for (final MapEntry<String, String> e in _placeholderRoutes.entries)
+        GoRoute(
+          path: e.key,
+          builder: (BuildContext c, GoRouterState s) =>
+              PlaceholderScreen(title: e.value),
+        ),
     ],
   );
   ref.onDispose(router.dispose);
