@@ -1,22 +1,26 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Selects the whole text each time [node] gains focus.
+import 'enter_next_form.dart';
+
+/// Selects the whole text each time [node] gains focus, surviving tap-up
+/// caret placement via two post-frame callbacks.
 void attachSelectAll(FocusNode node, TextEditingController controller) {
+  void selectAll() {
+    if (node.hasFocus) {
+      controller.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: controller.text.length,
+      );
+    }
+  }
+
   node.addListener(() {
     if (!node.hasFocus) return;
-    controller.selection = TextSelection(
-      baseOffset: 0,
-      extentOffset: controller.text.length,
-    );
-    // Run again after the tap gesture has placed its caret.
+    selectAll();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (node.hasFocus) {
-        controller.selection = TextSelection(
-          baseOffset: 0,
-          extentOffset: controller.text.length,
-        );
-      }
+      selectAll();
+      WidgetsBinding.instance.addPostFrameCallback((_) => selectAll());
     });
   });
 }
@@ -66,11 +70,14 @@ class _NumberFieldState extends State<NumberField> {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    Widget field = TextField(
       controller: _controller,
       focusNode: _focus,
       enabled: widget.enabled,
       keyboardType: TextInputType.number,
+      // Fields are white-filled; the theme's body colour is FORECOLOR (white).
+      style: const TextStyle(color: Colors.black),
+      cursorColor: Colors.black,
       textInputAction: widget.textInputAction,
       inputFormatters: <TextInputFormatter>[
         FilteringTextInputFormatter.digitsOnly,
@@ -79,5 +86,12 @@ class _NumberFieldState extends State<NumberField> {
       onChanged: widget.onChanged,
       onSubmitted: widget.onSubmitted,
     );
+    if (widget.onSubmitted != null) {
+      field = EnterSubmitShortcut(
+        onEnter: () => widget.onSubmitted!(_controller.text),
+        child: field,
+      );
+    }
+    return field;
   }
 }

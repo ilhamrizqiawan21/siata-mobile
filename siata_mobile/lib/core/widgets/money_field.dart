@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../format/money.dart';
+import 'enter_next_form.dart';
 import 'number_field.dart';
 
 /// Re-formats input as rupiah with live thousand separators (int only).
@@ -79,11 +80,14 @@ class _MoneyFieldState extends State<MoneyField> {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    Widget field = TextField(
       controller: _controller,
       focusNode: _focus,
       enabled: widget.enabled,
       textAlign: TextAlign.right,
+      // Fields are white-filled; the theme's body colour is FORECOLOR (white).
+      style: const TextStyle(color: Colors.black),
+      cursorColor: Colors.black,
       keyboardType: TextInputType.numberWithOptions(
         signed: widget.allowNegative,
       ),
@@ -93,10 +97,20 @@ class _MoneyFieldState extends State<MoneyField> {
       ],
       decoration: InputDecoration(
         prefixText: 'Rp ',
+        prefixStyle: const TextStyle(color: Colors.black),
         labelText: widget.labelText,
+        filled: true,
+        fillColor: Colors.white,
       ),
       onChanged: (String v) => widget.onChanged?.call(parseRp(v)),
       onSubmitted: widget.onSubmitted,
     );
+    if (widget.onSubmitted != null) {
+      field = EnterSubmitShortcut(
+        onEnter: () => widget.onSubmitted!(_controller.text),
+        child: field,
+      );
+    }
+    return field;
   }
 }

@@ -9,6 +9,7 @@ class TableColumn<T> {
     this.compare,
     this.alignRight = false,
     this.flex = 1,
+    this.minWidth,
   });
 
   final String label;
@@ -18,6 +19,7 @@ class TableColumn<T> {
   final Comparable<Object> Function(T row)? compare;
   final bool alignRight;
   final int flex;
+  final double? minWidth;
 }
 
 /// List with a sticky header. Tap a header to sort asc/desc; tap a row to
@@ -69,72 +71,61 @@ class _DataTableViewState<T> extends State<DataTableView<T>> {
   Widget build(BuildContext context) {
     final colors = SiataColors.of(context);
     final rows = _sorted();
-    return Column(
-      children: <Widget>[
-        Container(
-          decoration: BoxDecoration(gradient: colors.gradient()),
-          child: Row(
-            children: <Widget>[
-              for (var i = 0; i < widget.columns.length; i++)
-                Expanded(
-                  flex: widget.columns[i].flex,
-                  child: InkWell(
-                    onTap: () => _onHeader(i),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 10,
-                      ),
-                      child: Text(
-                        widget.columns[i].label +
-                            (_sortColumn == i
-                                ? (_ascending ? ' ▲' : ' ▼')
-                                : ''),
-                        textAlign: widget.columns[i].alignRight
-                            ? TextAlign.right
-                            : TextAlign.left,
-                        style: TextStyle(
-                          color: colors.foreColor,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: ListView.builder(
-            itemCount: rows.length,
-            itemBuilder: (BuildContext context, int index) {
-              final row = rows[index];
-              final selected = widget.selectedIndex == index;
-              return InkWell(
-                onTap: () => widget.onRowTap?.call(row, index),
-                child: Container(
-                  color: selected
-                      ? Theme.of(context).colorScheme.primary
-                      : (index.isEven ? colors.tabWarna1 : colors.tabWarna2),
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final minWidths = <double>[
+          for (final column in widget.columns) _minimumWidth(context, column),
+        ];
+        final minTotal = minWidths.fold<double>(0, (a, b) => a + b);
+        final totalFlex = widget.columns.fold<int>(
+          0,
+          (int total, TableColumn<T> column) => total + column.flex,
+        );
+        final extra = (constraints.maxWidth - minTotal).clamp(
+          0.0,
+          double.infinity,
+        );
+        final widths = <double>[
+          for (var i = 0; i < widget.columns.length; i++)
+            minWidths[i] + extra * widget.columns[i].flex / totalFlex,
+        ];
+        final contentWidth = widths.fold<double>(0, (a, b) => a + b);
+
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: contentWidth,
+            child: Column(
+              children: <Widget>[
+                Container(
+                  decoration: BoxDecoration(gradient: colors.gradient()),
                   child: Row(
                     children: <Widget>[
-                      for (final col in widget.columns)
-                        Expanded(
-                          flex: col.flex,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 8,
-                            ),
-                            child: Text(
-                              col.text(row),
-                              textAlign: col.alignRight
-                                  ? TextAlign.right
-                                  : TextAlign.left,
-                              style: TextStyle(
-                                color: selected
-                                    ? Colors.white
-                                    : colors.tabHuruf,
+                      for (var i = 0; i < widget.columns.length; i++)
+                        SizedBox(
+                          width: widths[i],
+                          child: InkWell(
+                            onTap: () => _onHeader(i),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 10,
+                              ),
+                              child: Text(
+                                widget.columns[i].label +
+                                    (_sortColumn == i
+                                        ? (_ascending ? ' ▲' : ' ▼')
+                                        : ''),
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: widget.columns[i].alignRight
+                                    ? TextAlign.right
+                                    : TextAlign.left,
+                                style: TextStyle(
+                                  color: colors.foreColor,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                           ),
@@ -142,11 +133,69 @@ class _DataTableViewState<T> extends State<DataTableView<T>> {
                     ],
                   ),
                 ),
-              );
-            },
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: rows.length,
+                    itemBuilder: (BuildContext context, int index) {
+                      final row = rows[index];
+                      final selected = widget.selectedIndex == index;
+                      return InkWell(
+                        onTap: () => widget.onRowTap?.call(row, index),
+                        child: Container(
+                          color: selected
+                              ? Theme.of(context).colorScheme.primary
+                              : (index.isEven
+                                    ? colors.tabWarna1
+                                    : colors.tabWarna2),
+                          child: Row(
+                            children: <Widget>[
+                              for (var i = 0; i < widget.columns.length; i++)
+                                SizedBox(
+                                  width: widths[i],
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 8,
+                                    ),
+                                    child: Text(
+                                      widget.columns[i].text(row),
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: widget.columns[i].alignRight
+                                          ? TextAlign.right
+                                          : TextAlign.left,
+                                      style: TextStyle(
+                                        color: selected
+                                            ? Colors.white
+                                            : colors.tabHuruf,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+        );
+      },
     );
+  }
+
+  double _minimumWidth(BuildContext context, TableColumn<T> column) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: column.label,
+        style: const TextStyle(fontWeight: FontWeight.bold),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    return column.minWidth ?? painter.width + 16;
   }
 }

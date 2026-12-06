@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/format/dates.dart';
 import '../../core/result.dart';
 import '../../core/session.dart';
+import '../../core/widgets/enter_next_form.dart';
 import '../../core/widgets/lv_button.dart';
 import '../../core/widgets/number_field.dart';
 import '../../core/widgets/siata_dialogs.dart';
@@ -118,154 +119,179 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               fontSize: (h * 0.035).clamp(10.0, 14.0),
             );
             return Center(
-              child: SizedBox(
-                width: w,
-                height: h,
-                child: Stack(
-                  clipBehavior: Clip.hardEdge,
-                  children: <Widget>[
-                    Positioned.fill(
-                      child: Image.asset(
-                        'assets/images/frmLogin1_frmLogin1_004.jpg',
-                        fit: BoxFit.fill,
-                        errorBuilder: (
-                          BuildContext c,
-                          Object e,
-                          StackTrace? s,
-                        ) => const ColoredBox(color: Colors.black),
-                      ),
-                    ),
-                    at(
-                      165,
-                      0,
-                      480,
-                      480,
-                      Image.asset(
-                        'assets/images/frmLogin1_Image1_008.gif',
-                        fit: BoxFit.fill,
-                        errorBuilder: (
-                          BuildContext c,
-                          Object e,
-                          StackTrace? s,
-                        ) => const SizedBox.shrink(),
-                      ),
-                    ),
-                    Positioned(
-                      right: 6,
-                      top: 2,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+              child: SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: box.maxHeight),
+                  child: Center(
+                    child: SizedBox(
+                      width: w,
+                      height: h,
+                      child: Stack(
+                        clipBehavior: Clip.hardEdge,
                         children: <Widget>[
-                          Text(fmtTglPanjang(_now), style: labelStyle),
-                          Text(time, style: labelStyle),
+                          Positioned.fill(
+                            child: Image.asset(
+                              'assets/images/frmLogin1_frmLogin1_004.jpg',
+                              fit: BoxFit.fill,
+                              errorBuilder: (
+                                BuildContext c,
+                                Object e,
+                                StackTrace? s,
+                              ) => const ColoredBox(color: Colors.black),
+                            ),
+                          ),
+                          at(
+                            165,
+                            0,
+                            480,
+                            480,
+                            Image.asset(
+                              'assets/images/frmLogin1_Image1_008.gif',
+                              fit: BoxFit.fill,
+                              errorBuilder: (
+                                BuildContext c,
+                                Object e,
+                                StackTrace? s,
+                              ) => const SizedBox.shrink(),
+                            ),
+                          ),
+                          at(
+                            700,
+                            15,
+                            3600,
+                            450,
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: <Widget>[
+                                    Text(
+                                      fmtTglPanjang(_now),
+                                      style: labelStyle,
+                                    ),
+                                    Text(time, style: labelStyle),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          at(
+                            3600,
+                            1800,
+                            2055,
+                            375,
+                            _field(
+                              controller: _user,
+                              focus: _userFocus,
+                              tip: 'Username',
+                              font: fieldFont,
+                              action: TextInputAction.next,
+                              onSubmitted: (String _) =>
+                                  _passFocus.requestFocus(),
+                            ),
+                          ),
+                          at(
+                            3600,
+                            2539,
+                            2055,
+                            360,
+                            _field(
+                              controller: _pass,
+                              focus: _passFocus,
+                              tip: 'Password',
+                              font: fieldFont,
+                              obscure: true,
+                              action: TextInputAction.done,
+                              onSubmitted: (String _) => _login(),
+                            ),
+                          ),
+                          at(
+                            3240,
+                            3120,
+                            1095,
+                            465,
+                            LvButton(
+                              caption: '&Login',
+                              height: btnH,
+                              fontSize: (btnH * 0.45).clamp(10.0, 14.0),
+                              onPressed: _login,
+                            ),
+                          ),
+                          at(
+                            4560,
+                            3120,
+                            1095,
+                            465,
+                            LvButton(
+                              caption: '&Cancel',
+                              height: btnH,
+                              fontSize: (btnH * 0.45).clamp(10.0, 14.0),
+                              onPressed: () => SystemNavigator.pop(),
+                            ),
+                          ),
+                          Positioned(
+                            right: 8 + 0.0,
+                            top: 3680 * sy,
+                            child: Tooltip(
+                              message: 'Bantuan',
+                              child: GestureDetector(
+                                onTap: () => showInfo(
+                                  context,
+                                  'Login',
+                                  'Username : admin\nPassword : admin\nuntuk ganti Password\nubah di PENGATURAN',
+                                ),
+                                child: Container(
+                                  width: 28,
+                                  height: 28,
+                                  decoration: const BoxDecoration(
+                                    color: _red,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: const Icon(
+                                    Icons.question_mark,
+                                    color: Colors.white,
+                                    size: 18,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          at(
+                            0,
+                            4200,
+                            _formW,
+                            300,
+                            Container(
+                              color: _red,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              alignment: Alignment.centerRight,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  instansi,
+                                  style: const TextStyle(
+                                    color: Color(0xFFFFFF00),
+                                    fontWeight: FontWeight.w900,
+                                    fontStyle: FontStyle.italic,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
-                    at(
-                      3600,
-                      1800,
-                      2055,
-                      375,
-                      _field(
-                        controller: _user,
-                        focus: _userFocus,
-                        tip: 'Username',
-                        font: fieldFont,
-                        action: TextInputAction.next,
-                        onSubmitted: (String _) => _passFocus.requestFocus(),
-                      ),
-                    ),
-                    at(
-                      3600,
-                      2539,
-                      2055,
-                      360,
-                      _field(
-                        controller: _pass,
-                        focus: _passFocus,
-                        tip: 'Password',
-                        font: fieldFont,
-                        obscure: true,
-                        action: TextInputAction.done,
-                        onSubmitted: (String _) => _login(),
-                      ),
-                    ),
-                    at(
-                      3240,
-                      3120,
-                      1095,
-                      465,
-                      LvButton(
-                        caption: '&Login',
-                        height: btnH,
-                        fontSize: (btnH * 0.45).clamp(10.0, 14.0),
-                        onPressed: _login,
-                      ),
-                    ),
-                    at(
-                      4560,
-                      3120,
-                      1095,
-                      465,
-                      LvButton(
-                        caption: '&Cancel',
-                        height: btnH,
-                        fontSize: (btnH * 0.45).clamp(10.0, 14.0),
-                        onPressed: () => SystemNavigator.pop(),
-                      ),
-                    ),
-                    Positioned(
-                      right: 8 + 0.0,
-                      top: 3680 * sy,
-                      child: Tooltip(
-                        message: 'Bantuan',
-                        child: GestureDetector(
-                          onTap: () => showInfo(
-                            context,
-                            'Login',
-                            'Username : admin\nPassword : admin\nuntuk ganti Password\nubah di PENGATURAN',
-                          ),
-                          child: Container(
-                            width: 28,
-                            height: 28,
-                            decoration: const BoxDecoration(
-                              color: _red,
-                              shape: BoxShape.circle,
-                            ),
-                            alignment: Alignment.center,
-                            child: const Icon(
-                              Icons.question_mark,
-                              color: Colors.white,
-                              size: 18,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    at(
-                      0,
-                      4200,
-                      _formW,
-                      300,
-                      Container(
-                        color: _red,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        alignment: Alignment.centerRight,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            instansi,
-                            style: const TextStyle(
-                              color: Color(0xFFFFFF00),
-                              fontWeight: FontWeight.w900,
-                              fontStyle: FontStyle.italic,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             );
@@ -290,18 +316,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         color: Colors.white,
         child: Align(
           alignment: Alignment.center,
-          child: TextField(
-            controller: controller,
-            focusNode: focus,
-            obscureText: obscure,
-            textInputAction: action,
-            onSubmitted: onSubmitted,
-            style: TextStyle(color: Colors.black, fontSize: font),
-            cursorColor: Colors.black,
-            decoration: const InputDecoration(
-              isDense: true,
-              border: InputBorder.none,
-              contentPadding: EdgeInsets.symmetric(horizontal: 4),
+          child: EnterSubmitShortcut(
+            onEnter: () => onSubmitted(controller.text),
+            child: TextField(
+              controller: controller,
+              focusNode: focus,
+              obscureText: obscure,
+              textInputAction: action,
+              onSubmitted: onSubmitted,
+              style: TextStyle(color: Colors.black, fontSize: font),
+              cursorColor: Colors.black,
+              decoration: const InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                focusedErrorBorder: InputBorder.none,
+                contentPadding: EdgeInsets.symmetric(horizontal: 4),
+              ),
             ),
           ),
         ),

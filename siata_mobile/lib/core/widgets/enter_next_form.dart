@@ -1,24 +1,42 @@
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Intercepts physical Enter / NumpadEnter so selected text is not cleared
+/// before [onEnter] runs.
+class EnterSubmitShortcut extends StatelessWidget {
+  const EnterSubmitShortcut({
+    super.key,
+    required this.onEnter,
+    required this.child,
+  });
+
+  final VoidCallback onEnter;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.enter): onEnter,
+        const SingleActivator(LogicalKeyboardKey.numpadEnter): onEnter,
+      },
+      child: child,
+    );
+  }
+}
 
 /// Wraps a form so Enter moves focus to the next field; Enter on the last
-/// field calls [onSubmit]. Fields should use `TextInputAction.next` (soft
-/// keyboard) and `TextInputAction.done` for the last one.
+/// field calls [onSubmit].
 class EnterNextForm extends StatelessWidget {
   const EnterNextForm({super.key, required this.child, this.onSubmit});
 
   final Widget child;
   final VoidCallback? onSubmit;
 
-  KeyEventResult _onKey(FocusNode _, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    if (event.logicalKey != LogicalKeyboardKey.enter &&
-        event.logicalKey != LogicalKeyboardKey.numpadEnter) {
-      return KeyEventResult.ignored;
-    }
+  void _handleEnter() {
     final primary = FocusManager.instance.primaryFocus;
     final ctx = primary?.context;
-    if (primary == null || ctx == null) return KeyEventResult.ignored;
+    if (primary == null || ctx == null) return;
     final policy = FocusTraversalGroup.of(ctx);
     final last = policy.findLastFocus(primary, ignoreCurrentFocus: true);
     if (identical(last, primary)) {
@@ -26,19 +44,13 @@ class EnterNextForm extends StatelessWidget {
     } else {
       primary.nextFocus();
     }
-    return KeyEventResult.handled;
   }
 
   @override
   Widget build(BuildContext context) {
     return FocusTraversalGroup(
       policy: ReadingOrderTraversalPolicy(),
-      child: Focus(
-        canRequestFocus: false,
-        skipTraversal: true,
-        onKeyEvent: _onKey,
-        child: child,
-      ),
+      child: EnterSubmitShortcut(onEnter: _handleEnter, child: child),
     );
   }
 }

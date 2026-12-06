@@ -7,13 +7,13 @@ import '../features/auth/splash_screen.dart';
 import '../features/auth/teller_screen.dart';
 import '../features/home/home_shell.dart';
 import '../features/home/placeholder_screen.dart';
+import '../features/nasabah/kelas_screen.dart';
+import '../features/nasabah/nasabah_form.dart';
+import '../features/nasabah/nasabah_screen.dart';
 import 'session.dart';
 
 // Screens built in later phases (ARCHITECTURE §8) show a placeholder for now.
 const Map<String, String> _placeholderRoutes = <String, String>{
-  '/nasabah': 'Data Nasabah',
-  '/nasabah/form': 'Form Nasabah',
-  '/kelas': 'Kelas',
   '/tabungan': 'Transaksi Tabungan',
   '/bank': 'Transaksi Bank',
   '/neraca': 'Neraca Keuangan',
@@ -77,6 +77,18 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
       GoRoute(
         path: '/home',
         builder: (BuildContext c, GoRouterState s) => const HomeShell(),
+      ),
+      GoRoute(
+        path: '/nasabah',
+        builder: (BuildContext c, GoRouterState s) => const NasabahScreen(),
+      ),
+      GoRoute(
+        path: '/nasabah/form',
+        builder: (BuildContext c, GoRouterState s) => const NasabahFormScreen(),
+      ),
+      GoRoute(
+        path: '/kelas',
+        builder: (BuildContext c, GoRouterState s) => const KelasScreen(),
       ),
       for (final MapEntry<String, String> e in _placeholderRoutes.entries)
         GoRoute(

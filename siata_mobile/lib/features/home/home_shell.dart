@@ -88,7 +88,41 @@ class _HomeShellState extends ConsumerState<HomeShell>
               children: <Widget>[
                 ColoredBox(color: colors.formColor),
                 Center(
-                  child: Opacity(opacity: 0.15, child: _logo(row?.logo ?? '')),
+                  child: IgnorePointer(
+                    child: LayoutBuilder(
+                      builder: (BuildContext context, BoxConstraints box) {
+                        final w = (box.maxWidth * 0.7).clamp(0.0, 420.0);
+                        return Opacity(
+                          opacity: 0.15,
+                          child: ColorFiltered(
+                            colorFilter: const ColorFilter.matrix(<double>[
+                              1,
+                              0,
+                              0,
+                              0,
+                              0,
+                              0,
+                              1,
+                              0,
+                              0,
+                              0,
+                              0,
+                              0,
+                              1,
+                              0,
+                              0,
+                              0.2126,
+                              0.7152,
+                              0.0722,
+                              0,
+                              0,
+                            ]),
+                            child: _logo(row?.logo ?? '', w),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
                 ),
                 TabBarView(
                   controller: _tabs,
@@ -105,13 +139,13 @@ class _HomeShellState extends ConsumerState<HomeShell>
     );
   }
 
-  Widget _logo(String path) {
+  Widget _logo(String path, double width) {
     if (path.isNotEmpty && File(path).existsSync()) {
-      return Image.file(File(path), width: 220);
+      return Image.file(File(path), width: width);
     }
     return Image.asset(
       'assets/images/LOGO SIATA.jpg',
-      width: 220,
+      width: width,
       errorBuilder: (BuildContext c, Object e, StackTrace? s) =>
           const SizedBox.shrink(),
     );
@@ -171,7 +205,7 @@ class _MenuTile extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            Icon(item.icon, size: 36, color: colors.bgColor),
+            Icon(item.icon, size: 36, color: colors.foreColor),
             const SizedBox(height: 6),
             Text(
               item.label,

@@ -120,4 +120,28 @@ void main() {
     await tester.pump();
     expect(submitted, 1);
   });
+
+  testWidgets('EnterSubmitShortcut keeps selected text intact on Enter', (
+    tester,
+  ) async {
+    String? submitted;
+    final c = TextEditingController(text: 'BUDI');
+    final f = FocusNode();
+    await tester.pumpWidget(
+      _wrap(
+        EnterSubmitShortcut(
+          onEnter: () => submitted = c.text,
+          child: TextField(controller: c, focusNode: f),
+        ),
+      ),
+    );
+    f.requestFocus();
+    await tester.pump();
+    c.selection = TextSelection(baseOffset: 0, extentOffset: c.text.length);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(c.text, 'BUDI');
+    expect(submitted, 'BUDI');
+  });
 }

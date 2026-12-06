@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/result.dart';
 import '../../core/session.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/enter_next_form.dart';
 import '../../core/widgets/gradient_header.dart';
 import '../../core/widgets/lv_button.dart';
 import '../../core/widgets/number_field.dart';
@@ -89,19 +90,22 @@ class _TellerScreenState extends ConsumerState<TellerScreen> {
                     children: <Widget>[
                       const Text('Nama Teller/Petugas'),
                       const SizedBox(height: 8),
-                      TextField(
-                        controller: _name,
-                        focusNode: _focus,
-                        autofocus: true,
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: (String _) => _ok(),
-                        style: const TextStyle(color: Colors.black),
-                        cursorColor: Colors.black,
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          filled: true,
-                          fillColor: Colors.white,
-                          border: OutlineInputBorder(),
+                      EnterSubmitShortcut(
+                        onEnter: _ok,
+                        child: TextField(
+                          controller: _name,
+                          focusNode: _focus,
+                          autofocus: true,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (String _) => _ok(),
+                          style: const TextStyle(color: Colors.black),
+                          cursorColor: Colors.black,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            filled: true,
+                            fillColor: Colors.white,
+                            border: OutlineInputBorder(),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 12),
