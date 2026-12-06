@@ -123,6 +123,14 @@ class TransaksiDao extends DatabaseAccessor<AppDatabase>
             ]))
           .watch();
 
+  Stream<List<TransaksiRow>> watchByTanggal(String isoTanggal) =>
+      (select(transaksiTable)
+            ..where((TransaksiTable t) => t.tanggal.equals(isoTanggal))
+            ..orderBy(<OrderingTerm Function(TransaksiTable)>[
+              (TransaksiTable t) => OrderingTerm.asc(t.urut),
+            ]))
+          .watch();
+
   Future<String?> lastUrutWithPrefix(String prefix) async {
     final row =
         await (select(transaksiTable)
