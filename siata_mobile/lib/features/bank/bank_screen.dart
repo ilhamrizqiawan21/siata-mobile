@@ -12,6 +12,7 @@ import '../../core/widgets/gradient_header.dart';
 import '../../core/widgets/lv_button.dart';
 import '../../core/widgets/money_field.dart';
 import '../../core/widgets/siata_dialogs.dart';
+import '../nasabah/excel_io.dart';
 import 'bank_service.dart';
 
 class BankScreen extends ConsumerStatefulWidget {
@@ -233,11 +234,8 @@ class _BankScreenState extends ConsumerState<BankScreen> {
                   icon: Icons.table_view,
                   tooltip: 'Eksport Ke Excel',
                   height: 40,
-                  onPressed: () => showInfo(
-                    context,
-                    'Excel',
-                    'Ekspor Excel tersedia di fase F9.',
-                  ),
+                  onPressed: () =>
+                      ref.read(excelServiceProvider).shareBankExcel(),
                 ),
               ),
             ],

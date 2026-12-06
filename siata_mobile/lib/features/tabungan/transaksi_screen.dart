@@ -85,10 +85,10 @@ class _TransaksiScreenState extends ConsumerState<TransaksiScreen> {
     PrintSettings.load().then((PrintSettings s) {
       if (mounted) setState(() => _tglPattern = s.tgl);
     });
-    _refreshNextUrut();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _nomorFocus.requestFocus();
     });
+    _refreshNextUrut();
   }
 
   @override

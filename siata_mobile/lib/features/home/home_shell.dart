@@ -65,76 +65,84 @@ class _HomeShellState extends ConsumerState<HomeShell>
     final SettingRow? row = ref.watch(settingRowProvider).value;
     final teller = ref.watch(sessionProvider).teller ?? '';
     final instansi = row?.instansi ?? '';
-    return Scaffold(
-      appBar: AppBar(
-        foregroundColor: colors.foreColor,
-        flexibleSpace: const GradientHeader(height: double.infinity),
-        title: Text('$instansi [SIATA Garuda]'),
-        bottom: TabBar(
-          controller: _tabs,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          labelColor: colors.foreColor,
-          unselectedLabelColor: colors.foreColor.withValues(alpha: 0.7),
-          indicatorColor: colors.foreColor,
-          tabs: <Widget>[for (final t in menuTabs) Tab(text: t.title)],
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (bool didPop, Object? _) {
+        if (!didPop) {
+          context.push('/exit');
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          foregroundColor: colors.foreColor,
+          flexibleSpace: const GradientHeader(height: double.infinity),
+          title: Text('$instansi [SIATA Garuda]'),
+          bottom: TabBar(
+            controller: _tabs,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelColor: colors.foreColor,
+            unselectedLabelColor: colors.foreColor.withValues(alpha: 0.7),
+            indicatorColor: colors.foreColor,
+            tabs: <Widget>[for (final t in menuTabs) Tab(text: t.title)],
+          ),
         ),
-      ),
-      body: Column(
-        children: <Widget>[
-          Expanded(
-            child: Stack(
-              fit: StackFit.expand,
-              children: <Widget>[
-                ColoredBox(color: colors.formColor),
-                Center(
-                  child: IgnorePointer(
-                    child: LayoutBuilder(
-                      builder: (BuildContext context, BoxConstraints box) {
-                        final w = (box.maxWidth * 0.7).clamp(0.0, 420.0);
-                        return Opacity(
-                          opacity: 0.15,
-                          child: ColorFiltered(
-                            colorFilter: const ColorFilter.matrix(<double>[
-                              1,
-                              0,
-                              0,
-                              0,
-                              0,
-                              0,
-                              1,
-                              0,
-                              0,
-                              0,
-                              0,
-                              0,
-                              1,
-                              0,
-                              0,
-                              0.2126 * 4,
-                              0.7152 * 4,
-                              0.0722 * 4,
-                              0,
-                              -1.15 * 255,
-                            ]),
-                            child: _logo(row?.logo ?? '', w),
-                          ),
-                        );
-                      },
+        body: Column(
+          children: <Widget>[
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: <Widget>[
+                  ColoredBox(color: colors.formColor),
+                  Center(
+                    child: IgnorePointer(
+                      child: LayoutBuilder(
+                        builder: (BuildContext context, BoxConstraints box) {
+                          final w = (box.maxWidth * 0.7).clamp(0.0, 420.0);
+                          return Opacity(
+                            opacity: 0.15,
+                            child: ColorFiltered(
+                              colorFilter: const ColorFilter.matrix(<double>[
+                                1,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                1,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                1,
+                                0,
+                                0,
+                                0.2126 * 4,
+                                0.7152 * 4,
+                                0.0722 * 4,
+                                0,
+                                -1.15 * 255,
+                              ]),
+                              child: _logo(row?.logo ?? '', w),
+                            ),
+                          );
+                        },
+                      ),
                     ),
                   ),
-                ),
-                TabBarView(
-                  controller: _tabs,
-                  children: <Widget>[
-                    for (final t in menuTabs) _TabPage(tab: t, onOpen: _open),
-                  ],
-                ),
-              ],
+                  TabBarView(
+                    controller: _tabs,
+                    children: <Widget>[
+                      for (final t in menuTabs) _TabPage(tab: t, onOpen: _open),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-          _Footer(teller: teller),
-        ],
+            _Footer(teller: teller),
+          ],
+        ),
       ),
     );
   }

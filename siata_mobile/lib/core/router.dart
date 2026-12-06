@@ -5,12 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/splash_screen.dart';
 import '../features/auth/teller_screen.dart';
+import '../features/backup/backup_screen.dart';
 import '../features/bank/bank_screen.dart';
 import '../features/cetak/master_buku_screen.dart';
 import '../features/cetak/print_buku_screen.dart';
 import '../features/cetak/setting_print_screen.dart';
 import '../features/cetak/struk_screen.dart';
 import '../features/grafik/grafik_screen.dart';
+import '../features/home/exit_screen.dart';
 import '../features/home/home_shell.dart';
 import '../features/home/placeholder_screen.dart';
 import '../features/laporan/lap_pinjaman_screen.dart';
@@ -32,9 +34,7 @@ import 'session.dart';
 const Map<String, String> _placeholderRoutes = <String, String>{
   '/pengaturan': 'Pengaturan',
   '/tema': 'Thema',
-  '/backup': 'Backup Restore',
   '/about': 'About',
-  '/exit': 'Exit',
 };
 
 final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
@@ -170,6 +170,14 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
         path: '/setting-print',
         builder: (BuildContext c, GoRouterState s) =>
             const SettingPrintScreen(),
+      ),
+      GoRoute(
+        path: '/backup',
+        builder: (BuildContext c, GoRouterState s) => const BackupScreen(),
+      ),
+      GoRoute(
+        path: '/exit',
+        builder: (BuildContext c, GoRouterState s) => const ExitScreen(),
       ),
       for (final MapEntry<String, String> e in _placeholderRoutes.entries)
         GoRoute(

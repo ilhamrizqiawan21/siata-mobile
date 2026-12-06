@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import 'daos.dart';
 import 'seed.dart';
@@ -34,12 +38,30 @@ part 'app_database.g.dart';
 class AppDatabase extends _$AppDatabase {
   AppDatabase._(super.executor);
 
+  /// Base name passed to `driftDatabase(name: dbBaseName)`.
+  ///
+  /// Kept as `'siata.sqlite'` so existing installations keep working:
+  /// `drift_flutter` 0.3.1 appends `'.sqlite'` to `name`
+  /// (`p.join((await getApplicationDocumentsDirectory()).path, '$name.sqlite')`),
+  /// so the actual file on disk is `<documents>/siata.sqlite.sqlite`.
+  static const String dbBaseName = 'siata.sqlite';
+
+  /// Single source of truth for the SQLite file path opened by [AppDatabase.open].
+  static Future<File> databaseFile() async {
+    final docs = await getApplicationDocumentsDirectory();
+    return File(p.join(docs.path, '$dbBaseName.sqlite'));
+  }
+
   factory AppDatabase.open() {
-    return AppDatabase._(driftDatabase(name: 'siata.sqlite'));
+    return AppDatabase._(driftDatabase(name: dbBaseName));
   }
 
   factory AppDatabase.memory() {
     return AppDatabase._(NativeDatabase.memory());
+  }
+
+  factory AppDatabase.file(File file) {
+    return AppDatabase._(NativeDatabase(file));
   }
 
   @override

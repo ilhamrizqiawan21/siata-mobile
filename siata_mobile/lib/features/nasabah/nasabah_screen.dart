@@ -12,6 +12,7 @@ import '../../core/widgets/gradient_header.dart';
 import '../../core/widgets/lv_button.dart';
 import '../../core/widgets/siata_dialogs.dart';
 import 'nasabah_form.dart';
+import 'excel_io.dart';
 import 'nasabah_service.dart';
 
 class NasabahScreen extends ConsumerStatefulWidget {
@@ -139,15 +140,7 @@ class _NasabahScreenState extends ConsumerState<NasabahScreen> {
                     );
                   }
                 }),
-                _btn(
-                  'Excel',
-                  Icons.table_view,
-                  () => showInfo(
-                    context,
-                    'Excel',
-                    'Import/Ekspor Excel tersedia di fase F9.',
-                  ),
-                ),
+                _btn('Excel', Icons.table_view, () => _showExcelMenu(context)),
               ],
             ),
           ),
@@ -253,6 +246,45 @@ class _NasabahScreenState extends ConsumerState<NasabahScreen> {
         onPressed: onPressed,
       ),
     );
+  }
+
+  Future<void> _showExcelMenu(BuildContext context) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (BuildContext sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              ListTile(
+                leading: const Icon(Icons.file_upload),
+                title: const Text('Import Excel'),
+                onTap: () => Navigator.of(sheetContext).pop('import'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.file_download),
+                title: const Text('Ekspor Excel'),
+                onTap: () => Navigator.of(sheetContext).pop('export'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (!context.mounted || choice == null) return;
+    final excel = ref.read(excelServiceProvider);
+    if (choice == 'import') {
+      final res = await excel.pickAndImportNasabah();
+      if (!context.mounted || res == null) return;
+      switch (res) {
+        case Err<ImportNasabahResult>(:final judul, :final pesan):
+          await showError(context, judul, pesan);
+        case Ok<ImportNasabahResult>():
+          await showInfo(context, 'Import', 'Berhasil');
+      }
+    } else if (choice == 'export') {
+      await excel.shareNasabahExcel();
+    }
   }
 
   Widget _navBtn(String label, VoidCallback onPressed) {

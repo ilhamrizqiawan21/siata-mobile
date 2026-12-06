@@ -10,6 +10,7 @@ import '../../core/widgets/data_table_view.dart';
 import '../../core/widgets/gradient_header.dart';
 import '../../core/widgets/lv_button.dart';
 import '../../core/widgets/siata_dialogs.dart';
+import '../nasabah/excel_io.dart';
 import 'peminjam_form.dart';
 import 'pinjaman_service.dart';
 
@@ -257,11 +258,7 @@ class _PeminjamListScreenState extends ConsumerState<PeminjamListScreen> {
                 _actionBtn(
                   'Ekspor',
                   Icons.table_view,
-                  () => showInfo(
-                    context,
-                    'Ekspor',
-                    'Ekspor Excel tersedia di fase F9.',
-                  ),
+                  () => ref.read(excelServiceProvider).sharePeminjamExcel(),
                 ),
               ],
             ),
