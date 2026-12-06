@@ -9,6 +9,10 @@ import '../features/bank/bank_screen.dart';
 import '../features/grafik/grafik_screen.dart';
 import '../features/home/home_shell.dart';
 import '../features/home/placeholder_screen.dart';
+import '../features/laporan/lap_pinjaman_screen.dart';
+import '../features/laporan/laporan_screen.dart';
+import '../features/laporan/rekap_kelas_screen.dart';
+import '../features/laporan/rekap_siswa_screen.dart';
 import '../features/nasabah/kelas_screen.dart';
 import '../features/nasabah/nasabah_form.dart';
 import '../features/nasabah/nasabah_screen.dart';
@@ -26,12 +30,6 @@ const Map<String, String> _placeholderRoutes = <String, String>{
   '/cetak/master': 'Master Buku',
   '/cetak/struk': 'Struk',
   '/setting-print': 'Setting Print',
-  '/laporan/harian': 'Laporan Harian',
-  '/laporan/bank': 'Laporan Transaksi Bank',
-  '/laporan/bayar': 'Laporan Pembayaran',
-  '/laporan/siswa': 'Laporan Transakssi Pernasabah',
-  '/laporan/kelas': 'Laporan Kelas',
-  '/laporan/pinjaman': 'Laporan Pinjaman',
   '/pengaturan': 'Pengaturan',
   '/tema': 'Thema',
   '/backup': 'Backup Restore',
@@ -123,6 +121,33 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
       GoRoute(
         path: '/bayar',
         builder: (BuildContext c, GoRouterState s) => const BayarScreen(),
+      ),
+      GoRoute(
+        path: '/laporan/harian',
+        builder: (BuildContext c, GoRouterState s) =>
+            const LaporanScreen(jenis: LaporanJenis.harian),
+      ),
+      GoRoute(
+        path: '/laporan/bank',
+        builder: (BuildContext c, GoRouterState s) =>
+            const LaporanScreen(jenis: LaporanJenis.bank),
+      ),
+      GoRoute(
+        path: '/laporan/bayar',
+        builder: (BuildContext c, GoRouterState s) =>
+            const LaporanScreen(jenis: LaporanJenis.bayar),
+      ),
+      GoRoute(
+        path: '/laporan/siswa',
+        builder: (BuildContext c, GoRouterState s) => const RekapSiswaScreen(),
+      ),
+      GoRoute(
+        path: '/laporan/kelas',
+        builder: (BuildContext c, GoRouterState s) => const RekapKelasScreen(),
+      ),
+      GoRoute(
+        path: '/laporan/pinjaman',
+        builder: (BuildContext c, GoRouterState s) => const LapPinjamanScreen(),
       ),
       for (final MapEntry<String, String> e in _placeholderRoutes.entries)
         GoRoute(

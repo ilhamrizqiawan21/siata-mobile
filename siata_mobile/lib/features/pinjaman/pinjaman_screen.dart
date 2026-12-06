@@ -14,6 +14,10 @@ import '../../core/widgets/lv_button.dart';
 import '../../core/widgets/money_field.dart';
 import '../../core/widgets/number_field.dart';
 import '../../core/widgets/siata_dialogs.dart';
+import '../laporan/laporan_models.dart';
+import '../laporan/laporan_service.dart';
+import '../laporan/pdf/report_base.dart';
+import '../laporan/pdf/voucher_reports_pdf.dart';
 import 'pinjaman_service.dart';
 
 class PinjamanScreen extends ConsumerStatefulWidget {
@@ -94,7 +98,7 @@ class _PinjamanScreenState extends ConsumerState<PinjamanScreen> {
       switch (res) {
         case Err<String>(:final judul, :final pesan):
           await showError(context, judul, pesan);
-        case Ok<String>():
+        case Ok<String>(:final value):
           _jumlahController.clear();
           setState(() => _jumlahInput = 0);
           await showInfo(context, 'Pinjaman', 'Pinjaman tersimpan !');
@@ -105,12 +109,24 @@ class _PinjamanScreenState extends ConsumerState<PinjamanScreen> {
             'Apakah ingin cetak Bukti Pinjaman?',
           );
           if (printDoc && mounted) {
-            await showInfo(
-              context,
-              'Pinjaman',
-              // TODO(spec): PDF BUKTI PINJAMAN will be implemented in fase F8.
-              'Cetak Bukti Pinjaman tersedia di fase F8.',
-            );
+            final docRes = await ref
+                .read(laporanServiceProvider)
+                .buildBuktiPinjaman(value);
+            if (!mounted) return;
+            switch (docRes) {
+              case Err<BuktiPinjamanModel>(:final judul, :final pesan):
+                await showError(context, judul, pesan);
+              case Ok<BuktiPinjamanModel>(value: final model):
+                await Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (BuildContext _) => ReportPreviewScreen(
+                      title: model.judul,
+                      pdfFileName: 'Bukti_Pinjaman_${model.nomor}.pdf',
+                      buildPdf: () => buildBuktiPinjamanPdf(model),
+                    ),
+                  ),
+                );
+            }
           }
       }
     } finally {

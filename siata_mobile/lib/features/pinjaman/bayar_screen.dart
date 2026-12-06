@@ -14,6 +14,10 @@ import '../../core/widgets/lv_button.dart';
 import '../../core/widgets/money_field.dart';
 import '../../core/widgets/number_field.dart';
 import '../../core/widgets/siata_dialogs.dart';
+import '../laporan/laporan_models.dart';
+import '../laporan/laporan_service.dart';
+import '../laporan/pdf/report_base.dart';
+import '../laporan/pdf/voucher_reports_pdf.dart';
 import 'pinjaman_service.dart';
 
 class BayarScreen extends ConsumerStatefulWidget {
@@ -142,12 +146,24 @@ class _BayarScreenState extends ConsumerState<BayarScreen> {
             'Apakah ingin cetak kwitansi?',
           );
           if (printReceipt && mounted) {
-            await showInfo(
-              context,
-              'Kwitansi',
-              // TODO(spec): PDF KWITANSI will be implemented in fase F8.
-              'Cetak Kwitansi tersedia di fase F8.',
-            );
+            final docRes = await ref
+                .read(laporanServiceProvider)
+                .buildKwitansi(value.noBayar);
+            if (!mounted) return;
+            switch (docRes) {
+              case Err<KwitansiModel>(:final judul, :final pesan):
+                await showError(context, judul, pesan);
+              case Ok<KwitansiModel>(value: final model):
+                await Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (BuildContext _) => ReportPreviewScreen(
+                      title: model.judul,
+                      pdfFileName: 'Kwitansi_${model.nomor}.pdf',
+                      buildPdf: () => buildKwitansiPdf(model),
+                    ),
+                  ),
+                );
+            }
           }
       }
     } finally {
