@@ -247,7 +247,8 @@ class _BankScreenState extends ConsumerState<BankScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             color: const Color(0xFF800000),
             child: const Text(
-              'KODE TRANSAKSI : 1 Setoran Tunai · 2 Penarikan · 3 Bunga Bank · 4 Biaya Adm · 5 Koreksi',
+              // TODO(spec): original FRMBANK does not show code 1 legend label; using 'Setoran' (matching KODE 'SETORAN').
+              'KODE TRANSAKSI : 1 Setoran · 2 Penarikan · 3 Bunga Bank · 4 Biaya Adm · 5 Koreksi',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Colors.white,
@@ -267,13 +268,23 @@ class _BankScreenState extends ConsumerState<BankScreen> {
           text: (BankRow r) => fmtTgl(fromIsoDate(r.tanggal), _tglPattern),
           compare: (BankRow r) => r.tanggal,
           flex: 3,
-          minWidth: 96,
+          minWidth: tableColMinWidth(
+            context,
+            'TANGGAL',
+            rows.map(
+              (BankRow r) => fmtTgl(fromIsoDate(r.tanggal), _tglPattern),
+            ),
+          ),
         ),
         TableColumn<BankRow>(
           label: 'KODE',
           text: (BankRow r) => r.kode,
           flex: 3,
-          minWidth: 100,
+          minWidth: tableColMinWidth(
+            context,
+            'KODE',
+            rows.map((BankRow r) => r.kode),
+          ),
         ),
         TableColumn<BankRow>(
           label: 'SETOR',
@@ -281,7 +292,11 @@ class _BankScreenState extends ConsumerState<BankScreen> {
           compare: (BankRow r) => r.setor,
           alignRight: true,
           flex: 3,
-          minWidth: 88,
+          minWidth: tableColMinWidth(
+            context,
+            'SETOR',
+            rows.map((BankRow r) => fmtRp(r.setor)),
+          ),
         ),
         TableColumn<BankRow>(
           label: 'AMBIL',
@@ -289,7 +304,11 @@ class _BankScreenState extends ConsumerState<BankScreen> {
           compare: (BankRow r) => r.ambil,
           alignRight: true,
           flex: 3,
-          minWidth: 88,
+          minWidth: tableColMinWidth(
+            context,
+            'AMBIL',
+            rows.map((BankRow r) => fmtRp(r.ambil)),
+          ),
         ),
         TableColumn<BankRow>(
           label: 'SALDO',
@@ -297,7 +316,11 @@ class _BankScreenState extends ConsumerState<BankScreen> {
           compare: (BankRow r) => r.saldo,
           alignRight: true,
           flex: 3,
-          minWidth: 92,
+          minWidth: tableColMinWidth(
+            context,
+            'SALDO',
+            rows.map((BankRow r) => fmtRp(r.saldo)),
+          ),
         ),
       ],
       rows: rows,

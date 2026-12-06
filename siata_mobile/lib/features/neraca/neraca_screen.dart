@@ -40,11 +40,11 @@ class _NeracaScreenState extends ConsumerState<NeracaScreen>
   Color _statusColor(NeracaStatus status) {
     switch (status) {
       case NeracaStatus.aman:
-        return Colors.green;
+        return Colors.green.shade700;
       case NeracaStatus.defisit:
-        return Colors.red;
+        return const Color(0xFFB71C1C);
       case NeracaStatus.surplus:
-        return Colors.blue;
+        return Colors.blue.shade700;
     }
   }
 
@@ -69,33 +69,38 @@ class _NeracaScreenState extends ConsumerState<NeracaScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 14,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE8E8FF),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: statusColor, width: 2),
-                ),
-                alignment: Alignment.center,
-                child: AnimatedBuilder(
-                  animation: _blink,
-                  builder: (BuildContext _, Widget? child) {
-                    final opacity = data.status == NeracaStatus.defisit
-                        ? (_blink.value < 0.5 ? 1.0 : 0.15)
-                        : 1.0;
-                    return Opacity(opacity: opacity, child: child);
-                  },
-                  child: Text(
-                    data.statusText,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: statusColor,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
+              AnimatedBuilder(
+                animation: _blink,
+                builder: (BuildContext _, Widget? child) {
+                  final isDefisit = data.status == NeracaStatus.defisit;
+                  final flashOn = isDefisit && _blink.value >= 0.5;
+                  final bg = flashOn
+                      ? const Color(0xFFFFCDD2)
+                      : const Color(0xFFE8E8FF);
+                  final borderColor = flashOn
+                      ? const Color(0xFFFF1744)
+                      : statusColor;
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 14,
                     ),
+                    decoration: BoxDecoration(
+                      color: bg,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: borderColor, width: 2.5),
+                    ),
+                    alignment: Alignment.center,
+                    child: child,
+                  );
+                },
+                child: Text(
+                  data.statusText,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: statusColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
                   ),
                 ),
               ),

@@ -199,3 +199,28 @@ class _DataTableViewState<T> extends State<DataTableView<T>> {
     return column.minWidth ?? painter.width + 16;
   }
 }
+
+/// Computes a minimum column width large enough to fit [label] (plus sort
+/// arrow room) and every cell string in [values] without ellipsis truncation.
+double tableColMinWidth(
+  BuildContext context,
+  String label,
+  Iterable<String> values,
+) {
+  final scaler = MediaQuery.textScalerOf(context);
+  double measure(String text, TextStyle style) {
+    final p = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout();
+    return p.width;
+  }
+
+  var maxW = measure('$label ▲', const TextStyle(fontWeight: FontWeight.bold));
+  for (final v in values) {
+    final w = measure(v, const TextStyle());
+    if (w > maxW) maxW = w;
+  }
+  return maxW + 20;
+}

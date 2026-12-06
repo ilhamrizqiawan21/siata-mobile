@@ -13,15 +13,15 @@ import '../features/nasabah/kelas_screen.dart';
 import '../features/nasabah/nasabah_form.dart';
 import '../features/nasabah/nasabah_screen.dart';
 import '../features/neraca/neraca_screen.dart';
+import '../features/pinjaman/bayar_screen.dart';
+import '../features/pinjaman/peminjam_form.dart';
+import '../features/pinjaman/peminjam_list_screen.dart';
+import '../features/pinjaman/pinjaman_screen.dart';
 import '../features/tabungan/transaksi_screen.dart';
 import 'session.dart';
 
 // Screens built in later phases (ARCHITECTURE §8) show a placeholder for now.
 const Map<String, String> _placeholderRoutes = <String, String>{
-  '/peminjam': 'Data Peminjam',
-  '/peminjam/form': 'Form Peminjam',
-  '/pinjaman': 'Transaksi Pinjaman',
-  '/bayar': 'Pembayaran Pinjaman',
   '/cetak/buku': 'Cetak Buku',
   '/cetak/master': 'Master Buku',
   '/cetak/struk': 'Struk',
@@ -105,6 +105,24 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
       GoRoute(
         path: '/grafik',
         builder: (BuildContext c, GoRouterState s) => const GrafikScreen(),
+      ),
+      GoRoute(
+        path: '/peminjam',
+        builder: (BuildContext c, GoRouterState s) =>
+            const PeminjamListScreen(),
+      ),
+      GoRoute(
+        path: '/peminjam/form',
+        builder: (BuildContext c, GoRouterState s) =>
+            const PeminjamFormScreen(),
+      ),
+      GoRoute(
+        path: '/pinjaman',
+        builder: (BuildContext c, GoRouterState s) => const PinjamanScreen(),
+      ),
+      GoRoute(
+        path: '/bayar',
+        builder: (BuildContext c, GoRouterState s) => const BayarScreen(),
       ),
       for (final MapEntry<String, String> e in _placeholderRoutes.entries)
         GoRoute(
