@@ -66,9 +66,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1600));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(HomeShell), findsOneWidget);
-    expect(find.text('Teller: Ani'), findsOneWidget);
+    expect(find.text('Teller: ANI'), findsOneWidget);
 
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('LAST_TELLER'), 'Ani');
+    expect(prefs.getString('LAST_TELLER'), 'ANI');
   });
 }

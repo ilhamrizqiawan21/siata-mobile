@@ -112,6 +112,13 @@ Future<Uint8List> buildPrintBukuPdf(
   return doc.save();
 }
 
+/// The identity lines exactly as FRMPRINTBUKU prints them.
+List<String> identitasLines(MasterIdentitasItem item) => <String>[
+  'No. Rek : ${item.nomor}',
+  '${item.nama.toUpperCase()}  < ${item.kelas} >',
+  if (item.alamat.isNotEmpty) item.alamat,
+];
+
 /// Generates A4 PDF for `Identitas Buku Tabungan` with `I1`/`I2` offsets.
 Future<Uint8List> buildMasterIdentitasPdf(
   MasterBukuPreview preview, {
@@ -128,12 +135,10 @@ Future<Uint8List> buildMasterIdentitasPdf(
   final doc = pw.Document();
   final style = pw.TextStyle(font: f.monoBold, fontSize: fontSize);
 
-  const itemsPerPage = 4;
-  for (var i = 0; i < preview.items.length; i += itemsPerPage) {
-    final chunk = preview.items.sublist(
-      i,
-      math.min(i + itemsPerPage, preview.items.length),
-    );
+  // FRMPRINTBUKU.CMDPRINT prints each identity as three plain lines with
+  // Printer.Print: "No. Rek : " & NOMOR, UCase(NAMA) & "  < " & KELAS & " >",
+  // ALAMAT. No frame and no school line; one passbook per sheet.
+  for (final item in preview.items) {
     doc.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.a4,
@@ -144,28 +149,8 @@ Future<Uint8List> buildMasterIdentitasPdf(
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: <pw.Widget>[
-                for (final item in chunk)
-                  pw.Container(
-                    margin: const pw.EdgeInsets.only(bottom: 28),
-                    padding: const pw.EdgeInsets.all(10),
-                    decoration: pw.BoxDecoration(
-                      border: pw.Border.all(
-                        color: PdfColors.grey400,
-                        width: 0.6,
-                      ),
-                    ),
-                    child: pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.start,
-                      children: <pw.Widget>[
-                        pw.Text('No. Rek : ${item.nomor}', style: style),
-                        pw.Text(item.nama, style: style),
-                        pw.Text('> ${item.kelas} <', style: style),
-                        if (item.alamat.isNotEmpty)
-                          pw.Text(item.alamat, style: style),
-                        pw.Text(item.sekolah, style: style),
-                      ],
-                    ),
-                  ),
+                for (final line in identitasLines(item))
+                  pw.Text(line, style: style),
               ],
             ),
           );

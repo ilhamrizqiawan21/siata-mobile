@@ -10,6 +10,7 @@ import '../../core/widgets/enter_next_form.dart';
 import '../../core/widgets/number_field.dart';
 import '../../core/widgets/siata_dialogs.dart';
 import 'auth_service.dart';
+import '../../core/widgets/upper_case_formatter.dart';
 
 class TellerScreen extends ConsumerStatefulWidget {
   const TellerScreen({super.key});
@@ -138,6 +139,7 @@ class _TellerScreenState extends ConsumerState<TellerScreen> {
                           child: SiataTextField(
                             label: 'Nama Teller/Petugas',
                             controller: _name,
+                            inputFormatters: upperCaseInput,
                             focusNode: _focus,
                             autofocus: true,
                             hintText: 'Contoh: Dewi Lestari',

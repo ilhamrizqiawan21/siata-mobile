@@ -9,6 +9,7 @@ import '../../core/widgets/enter_next_form.dart';
 import '../../core/widgets/number_field.dart';
 import '../../core/widgets/siata_dialogs.dart';
 import 'pinjaman_service.dart';
+import '../../core/widgets/upper_case_formatter.dart';
 
 class PeminjamFormScreen extends ConsumerStatefulWidget {
   const PeminjamFormScreen({super.key, this.existing});
@@ -153,6 +154,7 @@ class _PeminjamFormScreenState extends ConsumerState<PeminjamFormScreen> {
                       const SizedBox(height: SiataSpacing.s3),
                       TextField(
                         controller: _nama,
+                        inputFormatters: upperCaseInput,
                         focusNode: _namaFocus,
                         textInputAction: TextInputAction.next,
                         style: SiataTypography.sm.copyWith(color: tokens.text),
@@ -163,6 +165,7 @@ class _PeminjamFormScreenState extends ConsumerState<PeminjamFormScreen> {
                       const SizedBox(height: SiataSpacing.s3),
                       TextField(
                         controller: _jabatan,
+                        inputFormatters: upperCaseInput,
                         focusNode: _jabatanFocus,
                         textInputAction: TextInputAction.next,
                         style: SiataTypography.sm.copyWith(color: tokens.text),
@@ -171,6 +174,7 @@ class _PeminjamFormScreenState extends ConsumerState<PeminjamFormScreen> {
                       const SizedBox(height: SiataSpacing.s3),
                       TextField(
                         controller: _alamat,
+                        inputFormatters: upperCaseInput,
                         focusNode: _alamatFocus,
                         maxLength: 100,
                         textInputAction: TextInputAction.next,
@@ -183,6 +187,7 @@ class _PeminjamFormScreenState extends ConsumerState<PeminjamFormScreen> {
                       const SizedBox(height: SiataSpacing.s3),
                       TextField(
                         controller: _nohp,
+                        inputFormatters: upperCaseInput,
                         focusNode: _nohpFocus,
                         keyboardType: TextInputType.phone,
                         textInputAction: TextInputAction.done,

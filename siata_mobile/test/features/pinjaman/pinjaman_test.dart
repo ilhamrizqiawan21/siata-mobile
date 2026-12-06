@@ -312,7 +312,7 @@ void main() {
 
       final rows = await db.peminjamDao.getAll();
       expect(rows.length, 1);
-      expect(rows.first.nama, 'Citra');
+      expect(rows.first.nama, 'CITRA');
     });
 
     testWidgets(

@@ -20,6 +20,7 @@ import '../tabungan/transaksi_screen.dart';
 import 'calculator_sheet.dart';
 import 'home_dashboard_service.dart';
 import 'home_menu.dart';
+import '../../core/widgets/upper_case_formatter.dart';
 
 /// Main Garuda shell featuring a 5-tab bottom navigation bar (`Beranda`,
 /// `Tabungan`, `Nasabah`, `Laporan`, `Menu`) backed by `IndexedStack` so tab
@@ -95,6 +96,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                 child: SiataTextField(
                   label: 'Nama Teller/Petugas',
                   controller: ctrl,
+                  inputFormatters: upperCaseInput,
                   autofocus: true,
                   errorText: errorText,
                   textInputAction: TextInputAction.done,

@@ -199,9 +199,8 @@ void main() {
         expect(_isValidPdf(idBytes), isTrue);
         final idText = _extractPdfText(idBytes);
         expect(idText, contains('No. Rek : 101'));
-        expect(idText, contains('Budi Santoso'));
-        expect(idText, contains('> V <'));
-        expect(idText, contains('SDN GARUDA'));
+        expect(idText, contains('BUDI SANTOSO < V >'));
+        expect(idText, isNot(contains('SDN GARUDA')));
 
         final sampulBytes = await buildMasterSampulPdf(
           preview,
@@ -353,7 +352,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('No. Rek : 101'), findsOneWidget);
-        expect(find.text('> V <'), findsOneWidget);
+        expect(find.text('BUDI SANTOSO  < V >'), findsOneWidget);
 
         await tester.tap(find.text('Master Sampul Tabungan'));
         await tester.pump();

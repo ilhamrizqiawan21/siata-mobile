@@ -277,42 +277,14 @@ class _MasterBukuScreenState extends ConsumerState<MasterBukuScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           if (firstItem != null) ...<Widget>[
-                            Text(
-                              'No. Rek : ${firstItem.nomor}',
-                              style: SiataTypography.sm.copyWith(
-                                color: tokens.text,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            Text(
-                              firstItem.nama,
-                              style: SiataTypography.sm.copyWith(
-                                color: tokens.text,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            Text(
-                              '> ${firstItem.kelas} <',
-                              style: SiataTypography.sm.copyWith(
-                                color: tokens.text,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            if (firstItem.alamat.isNotEmpty)
+                            for (final line in identitasLines(firstItem))
                               Text(
-                                firstItem.alamat,
+                                line,
                                 style: SiataTypography.sm.copyWith(
                                   color: tokens.text,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                            Text(
-                              firstItem.sekolah,
-                              style: SiataTypography.sm.copyWith(
-                                color: tokens.text,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
                             if (preview?.lastTrxTimeText != null) ...<Widget>[
                               const SizedBox(height: 4),
                               Text(

@@ -11,6 +11,7 @@ import '../../core/widgets/siata_dialogs.dart';
 import '../nasabah/excel_io.dart';
 import 'peminjam_form.dart';
 import 'pinjaman_service.dart';
+import '../../core/widgets/upper_case_formatter.dart';
 
 const List<String> _filterOptions = <String>['Semua', 'Lunas', 'Belum Lunas'];
 
@@ -305,6 +306,7 @@ class _PeminjamListScreenState extends ConsumerState<PeminjamListScreen> {
                           flex: 3,
                           child: TextField(
                             controller: _searchController,
+                            inputFormatters: upperCaseInput,
                             style: SiataTypography.sm.copyWith(
                               color: tokens.text,
                             ),
