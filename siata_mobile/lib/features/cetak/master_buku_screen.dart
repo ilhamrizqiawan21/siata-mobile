@@ -91,6 +91,8 @@ class _MasterBukuScreenState extends ConsumerState<MasterBukuScreen> {
       final preview = await _refreshPreview();
       if (!mounted || preview == null) return;
       if (preview.items.isEmpty) {
+        // TODO(spec): original FRMPRINTBUKU has no empty-customer message;
+        // conservative guard.
         await showError(context, 'Data Kosong', 'Data nasabah belum tersedia.');
         return;
       }

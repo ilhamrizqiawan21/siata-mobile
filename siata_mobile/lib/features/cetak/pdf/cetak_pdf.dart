@@ -334,7 +334,8 @@ Future<Uint8List> buildStrukPdf(
   final pageWidth = paperWidthMm * PdfPageFormat.mm;
   final pageHeight = (120 + topMm) * PdfPageFormat.mm;
 
-  const fontSize = 8.0;
+  final fontSize = paperWidthMm <= 60 ? 7.0 : 8.0;
+  final labelWidth = paperWidthMm <= 60 ? 58.0 : 66.0;
   final divider = CetakService.formatStrukDivider(
     paperWidthMm: paperWidthMm,
     leftOffsetMm: s.strukKiri,
@@ -347,7 +348,10 @@ Future<Uint8List> buildStrukPdf(
     return pw.Row(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: <pw.Widget>[
-        pw.SizedBox(width: 58, child: pw.Text(label, style: regular)),
+        pw.SizedBox(
+          width: labelWidth,
+          child: pw.Text(label, style: regular),
+        ),
         pw.Expanded(child: pw.Text(': $value', style: regular)),
       ],
     );

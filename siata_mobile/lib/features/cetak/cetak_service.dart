@@ -218,6 +218,8 @@ class CetakService {
     }
 
     if (selected.isEmpty) {
+      // TODO(spec): original FRMPRINT has no empty-transactions message;
+      // conservative guard.
       return const Err<PrintBukuModel>(
         'Info',
         'Tidak ada transaksi untuk dicetak.',
@@ -292,6 +294,8 @@ class CetakService {
         final last = trxs.last;
         final dt = fromIsoDate(last.tanggal);
         final dateStr = fmtTgl(dt, 'dd/mm/yyyy');
+        // TODO(spec): TRANSAKSI.TANGGAL stores date only (yyyy-MM-dd) without
+        // time-of-day, so '@ 00:00:00' is used as a placeholder.
         lastTrxTimeText = '$dateStr @ 00:00:00';
         final kode = KodeTrx.fromCode(last.trx);
         final nominal = last.setor != 0 ? last.setor : last.ambil;
@@ -377,6 +381,8 @@ class CetakService {
     final biayaAdm = kode == KodeTrx.adm ? target.ambil : 0;
 
     final trxDate = fromIsoDate(target.tanggal);
+    // TODO(spec): TRANSAKSI.TANGGAL stores date only without time-of-day;
+    // struk time uses current print clock.
     final clock = now ?? DateTime.now();
     final timeStr =
         '${clock.hour.toString().padLeft(2, '0')}:${clock.minute.toString().padLeft(2, '0')}:${clock.second.toString().padLeft(2, '0')}';
