@@ -3,11 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/db/app_database.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/widgets/data_table_view.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/design_system.dart';
 import '../../core/widgets/enter_next_form.dart';
-import '../../core/widgets/gradient_header.dart';
-import '../../core/widgets/lv_button.dart';
 import '../../core/widgets/siata_dialogs.dart';
 import 'nasabah_service.dart';
 
@@ -41,7 +39,7 @@ class _KelasScreenState extends ConsumerState<KelasScreen> {
   Future<void> _hapus(KelasRow row) async {
     final ok = await showConfirm(
       context,
-      'Hapus',
+      'Hapus Kelas',
       'Yakin hapus data kelas ${row.kelas} ?',
     );
     if (!ok) return;
@@ -51,7 +49,7 @@ class _KelasScreenState extends ConsumerState<KelasScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = SiataColors.of(context);
+    final tokens = SiataTokens.of(context);
     final rows = ref.watch(kelasListProvider).value ?? <KelasRow>[];
     final selected =
         _selectedIndex != null &&
@@ -60,75 +58,74 @@ class _KelasScreenState extends ConsumerState<KelasScreen> {
         ? rows[_selectedIndex!]
         : null;
 
-    return Scaffold(
-      appBar: AppBar(
-        foregroundColor: colors.foreColor,
-        flexibleSpace: const GradientHeader(height: double.infinity),
-        title: const Text('Kelas'),
-      ),
+    return AppScaffold(
+      title: 'Kelas',
+      subtitle: 'Operasional / Nasabah',
+      maxBodyWidth: 680,
       body: Column(
         children: <Widget>[
           Expanded(
-            child: DataTableView<KelasRow>(
-              selectedIndex: _selectedIndex,
-              onRowTap: (KelasRow _, int i) =>
-                  setState(() => _selectedIndex = i),
-              columns: <TableColumn<KelasRow>>[
-                TableColumn<KelasRow>(
-                  label: 'KODE',
-                  text: (KelasRow r) => r.kode.toString(),
-                  compare: (KelasRow r) => r.kode,
-                  flex: 1,
-                ),
-                TableColumn<KelasRow>(
-                  label: 'KELAS',
-                  text: (KelasRow r) => r.kelas,
-                  flex: 3,
-                ),
-              ],
-              rows: rows,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(SiataSpacing.s4),
+              child: SiataDenseTable<KelasRow>(
+                selectedIndex: _selectedIndex,
+                onRowTap: (KelasRow _, int i) =>
+                    setState(() => _selectedIndex = i),
+                columns: <SiataTableColumn<KelasRow>>[
+                  SiataTableColumn<KelasRow>(
+                    label: 'KODE',
+                    text: (KelasRow r) => r.kode.toString(),
+                    flex: 1,
+                    minWidth: 72,
+                  ),
+                  SiataTableColumn<KelasRow>(
+                    label: 'KELAS',
+                    text: (KelasRow r) => r.kelas,
+                    flex: 3,
+                    minWidth: 160,
+                  ),
+                ],
+                rows: rows,
+              ),
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Row(
+          Container(
+            decoration: BoxDecoration(
+              color: tokens.card,
+              border: Border(top: BorderSide(color: tokens.border)),
+            ),
+            padding: const EdgeInsets.all(SiataSpacing.s3),
+            child: SafeArea(
+              top: false,
+              child: Wrap(
+                spacing: SiataSpacing.s2,
+                runSpacing: SiataSpacing.s2,
                 children: <Widget>[
-                  Expanded(
-                    child: LvButton(
-                      caption: 'Tambah',
-                      height: 38,
-                      onPressed: () => _openEditor(),
-                    ),
+                  SiataButton(
+                    label: 'Tambah',
+                    icon: Icons.add_rounded,
+                    minHeight: SiataSizes.compactButtonHeight,
+                    onPressed: () => _openEditor(),
                   ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: LvButton(
-                      caption: 'Edit',
-                      height: 38,
-                      onPressed: selected == null
-                          ? null
-                          : () => _openEditor(selected),
-                    ),
+                  SiataButton(
+                    label: 'Edit',
+                    variant: SiataButtonVariant.secondary,
+                    minHeight: SiataSizes.compactButtonHeight,
+                    onPressed: selected == null
+                        ? null
+                        : () => _openEditor(selected),
                   ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: LvButton(
-                      caption: 'Hapus',
-                      height: 38,
-                      onPressed: selected == null
-                          ? null
-                          : () => _hapus(selected),
-                    ),
+                  SiataButton(
+                    label: 'Hapus',
+                    variant: SiataButtonVariant.destructive,
+                    minHeight: SiataSizes.compactButtonHeight,
+                    onPressed: selected == null ? null : () => _hapus(selected),
                   ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: LvButton(
-                      caption: 'Close',
-                      height: 38,
-                      onPressed: () => context.pop(),
-                    ),
+                  SiataButton(
+                    label: 'Close',
+                    variant: SiataButtonVariant.ghost,
+                    minHeight: SiataSizes.compactButtonHeight,
+                    onPressed: () => context.pop(),
                   ),
                 ],
               ),
@@ -183,10 +180,16 @@ class _KelasEditorDialogState extends State<_KelasEditorDialog> {
         ),
       ),
       actions: <Widget>[
-        TextButton(onPressed: _submit, child: const Text('OK')),
-        TextButton(
+        SiataButton(
+          label: 'Cancel',
+          variant: SiataButtonVariant.secondary,
+          minHeight: SiataSizes.compactButtonHeight,
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+        ),
+        SiataButton(
+          label: 'OK',
+          minHeight: SiataSizes.compactButtonHeight,
+          onPressed: _submit,
         ),
       ],
     );

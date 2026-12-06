@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/about/about_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/splash_screen.dart';
 import '../features/auth/teller_screen.dart';
@@ -14,7 +15,6 @@ import '../features/cetak/struk_screen.dart';
 import '../features/grafik/grafik_screen.dart';
 import '../features/home/exit_screen.dart';
 import '../features/home/home_shell.dart';
-import '../features/home/placeholder_screen.dart';
 import '../features/laporan/lap_pinjaman_screen.dart';
 import '../features/laporan/laporan_screen.dart';
 import '../features/laporan/rekap_kelas_screen.dart';
@@ -23,19 +23,14 @@ import '../features/nasabah/kelas_screen.dart';
 import '../features/nasabah/nasabah_form.dart';
 import '../features/nasabah/nasabah_screen.dart';
 import '../features/neraca/neraca_screen.dart';
+import '../features/pengaturan/pengaturan_screen.dart';
+import '../features/pengaturan/tema_screen.dart';
 import '../features/pinjaman/bayar_screen.dart';
 import '../features/pinjaman/peminjam_form.dart';
 import '../features/pinjaman/peminjam_list_screen.dart';
 import '../features/pinjaman/pinjaman_screen.dart';
 import '../features/tabungan/transaksi_screen.dart';
 import 'session.dart';
-
-// Screens built in later phases (ARCHITECTURE §8) show a placeholder for now.
-const Map<String, String> _placeholderRoutes = <String, String>{
-  '/pengaturan': 'Pengaturan',
-  '/tema': 'Thema',
-  '/about': 'About',
-};
 
 final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
   final refresh = ValueNotifier<int>(0);
@@ -179,12 +174,18 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
         path: '/exit',
         builder: (BuildContext c, GoRouterState s) => const ExitScreen(),
       ),
-      for (final MapEntry<String, String> e in _placeholderRoutes.entries)
-        GoRoute(
-          path: e.key,
-          builder: (BuildContext c, GoRouterState s) =>
-              PlaceholderScreen(title: e.value),
-        ),
+      GoRoute(
+        path: '/pengaturan',
+        builder: (BuildContext c, GoRouterState s) => const PengaturanScreen(),
+      ),
+      GoRoute(
+        path: '/tema',
+        builder: (BuildContext c, GoRouterState s) => const TemaScreen(),
+      ),
+      GoRoute(
+        path: '/about',
+        builder: (BuildContext c, GoRouterState s) => const AboutScreen(),
+      ),
     ],
   );
   ref.onDispose(router.dispose);

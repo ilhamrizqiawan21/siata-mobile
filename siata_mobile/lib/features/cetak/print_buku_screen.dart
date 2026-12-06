@@ -7,9 +7,8 @@ import '../../core/db/app_database.dart';
 import '../../core/format/dates.dart';
 import '../../core/prefs/print_settings.dart';
 import '../../core/result.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/widgets/gradient_header.dart';
-import '../../core/widgets/lv_button.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/design_system.dart';
 import '../../core/widgets/number_field.dart';
 import '../../core/widgets/siata_dialogs.dart';
 import '../nasabah/nasabah_service.dart';
@@ -90,11 +89,15 @@ class _PrintBukuScreenState extends ConsumerState<PrintBukuScreen> {
       if (!mounted) return;
       switch (result) {
         case Err<PrintBukuModel>(:final judul, :final pesan):
+          setState(() => _generating = false);
           await showError(context, judul, pesan);
         case Ok<PrintBukuModel>(:final value):
           final bytes = await buildPrintBukuPdf(value);
           if (!mounted) return;
-          setState(() => _pdfBytes = bytes);
+          setState(() {
+            _pdfBytes = bytes;
+            _generating = false;
+          });
       }
     } finally {
       if (mounted) setState(() => _generating = false);
@@ -103,7 +106,7 @@ class _PrintBukuScreenState extends ConsumerState<PrintBukuScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = SiataColors.of(context);
+    final tokens = SiataTokens.of(context);
     final allNasabah = ref.watch(nasabahListProvider).value ?? <NasabahRow>[];
     final parsedNomor = int.tryParse(_nomorCtrl.text.trim());
     NasabahRow? selectedNasabah;
@@ -116,19 +119,22 @@ class _PrintBukuScreenState extends ConsumerState<PrintBukuScreen> {
       }
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        foregroundColor: colors.foreColor,
-        flexibleSpace: const GradientHeader(height: double.infinity),
-        title: const Text('Print Transaksi'),
-      ),
-      body: Column(
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
+    return AppScaffold(
+      title: 'Print Transaksi',
+      subtitle: 'Operasional / Cetak Buku',
+      body: SafeArea(
+        top: false,
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints box) {
+            final formCard = Padding(
+              padding: const EdgeInsets.fromLTRB(
+                SiataSpacing.s3,
+                SiataSpacing.s3,
+                SiataSpacing.s3,
+                SiataSpacing.s2,
+              ),
+              child: SiataSectionCard(
+                padding: const EdgeInsets.all(SiataSpacing.s3),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
@@ -139,26 +145,28 @@ class _PrintBukuScreenState extends ConsumerState<PrintBukuScreen> {
                             controller: _nomorCtrl,
                             decoration: const InputDecoration(
                               labelText: 'No. Rekening',
-                              border: OutlineInputBorder(),
                               isDense: true,
                             ),
                             textInputAction: TextInputAction.next,
                             onChanged: (_) => setState(() {}),
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: SiataSpacing.s3),
                         Expanded(
                           flex: 2,
                           child: Text(
                             selectedNasabah != null
                                 ? '${selectedNasabah.nama} (${selectedNasabah.kelas})'
                                 : 'Silahkan ketik nomor nasabah',
-                            style: const TextStyle(fontWeight: FontWeight.bold),
+                            style: SiataTypography.sm.copyWith(
+                              color: tokens.text,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: SiataSpacing.s2),
                     RadioGroup<bool>(
                       groupValue: _terbaru,
                       onChanged: (bool? v) {
@@ -190,17 +198,23 @@ class _PrintBukuScreenState extends ConsumerState<PrintBukuScreen> {
                         children: <Widget>[
                           Expanded(
                             child: OutlinedButton.icon(
-                              icon: const Icon(Icons.calendar_month, size: 18),
+                              icon: const Icon(
+                                Icons.calendar_month_outlined,
+                                size: 18,
+                              ),
                               label: Text(
                                 'Mulai: ${fmtTgl(_startDate, 'dd/mm/yyyy')}',
                               ),
                               onPressed: () => _pickDate(isStart: true),
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: SiataSpacing.s2),
                           Expanded(
                             child: OutlinedButton.icon(
-                              icon: const Icon(Icons.calendar_month, size: 18),
+                              icon: const Icon(
+                                Icons.calendar_month_outlined,
+                                size: 18,
+                              ),
                               label: Text(
                                 'Sampai: ${fmtTgl(_endDate, 'dd/mm/yyyy')}',
                               ),
@@ -209,25 +223,27 @@ class _PrintBukuScreenState extends ConsumerState<PrintBukuScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: SiataSpacing.s2),
                     ],
-                    const SizedBox(height: 4),
+                    const SizedBox(height: SiataSpacing.s1),
                     Row(
                       children: <Widget>[
                         Expanded(
                           flex: 2,
                           child: Text(
                             'Nomor Baris Pada Buku Tabungan (1 s/d $_maxLines)',
+                            style: SiataTypography.xs.copyWith(
+                              color: tokens.textMuted,
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: SiataSpacing.s2),
                         SizedBox(
                           width: 90,
                           child: NumberField(
                             controller: _barisCtrl,
                             decoration: const InputDecoration(
                               labelText: 'Baris',
-                              border: OutlineInputBorder(),
                               isDense: true,
                             ),
                             textInputAction: TextInputAction.done,
@@ -236,21 +252,27 @@ class _PrintBukuScreenState extends ConsumerState<PrintBukuScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    LvButton(
-                      caption: 'Print',
-                      icon: Icons.print,
+                    const SizedBox(height: SiataSpacing.s3),
+                    SiataButton(
+                      label: 'Print',
+                      icon: Icons.print_outlined,
+                      loading: _generating,
+                      fullWidth: true,
                       onPressed: _generating ? null : _cetak,
                     ),
                   ],
                 ),
               ),
-            ),
-          ),
-          Expanded(
-            child: _pdfBytes == null
-                ? const Center(
-                    child: Text('Tekan Print untuk membuat PDF Buku Tabungan'),
+            );
+            final previewArea = _pdfBytes == null
+                ? const Padding(
+                    padding: EdgeInsets.all(SiataSpacing.s4),
+                    child: Center(
+                      child: SiataStateView(
+                        kind: SiataEmptyKind.empty,
+                        title: 'Tekan Print untuk membuat PDF Buku Tabungan',
+                      ),
+                    ),
                   )
                 : PdfPreview(
                     build: (_) async => _pdfBytes!,
@@ -258,9 +280,30 @@ class _PrintBukuScreenState extends ConsumerState<PrintBukuScreen> {
                     allowSharing: true,
                     canChangePageFormat: false,
                     canChangeOrientation: false,
-                  ),
-          ),
-        ],
+                  );
+            final scale = MediaQuery.textScalerOf(context).scale(1.0);
+            if (box.maxHeight < 560 * scale) {
+              return SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    formCard,
+                    if (_pdfBytes == null)
+                      previewArea
+                    else
+                      SizedBox(height: 280, child: previewArea),
+                  ],
+                ),
+              );
+            }
+            return Column(
+              children: <Widget>[
+                formCard,
+                Expanded(child: previewArea),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

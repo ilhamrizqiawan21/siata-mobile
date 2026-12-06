@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/gradient_header.dart';
-import '../../core/widgets/lv_button.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/siata_button.dart';
 import 'transaksi_service.dart';
 
 const List<Color> _palette = <Color>[
@@ -84,18 +84,44 @@ class TampilanPanel extends ConsumerWidget {
     final animasi = ref.watch(settingRowProvider).value?.animasi ?? 3;
     final svc = ref.read(transaksiServiceProvider);
 
+    final tokens = SiataTokens.of(context);
     return Material(
-      color: const Color(0xFFE0E0E0),
-      borderRadius: BorderRadius.circular(8),
+      color: tokens.bg,
+      borderRadius: BorderRadius.circular(SiataRadius.dialog),
       clipBehavior: Clip.antiAlias,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          const GradientHeader(title: 'Setting Tampilan', height: 40),
-          const GradientHeader(
-            title: 'DISPLAY',
-            height: 36,
-            alignment: Alignment.center,
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: SiataSpacing.s4,
+              vertical: SiataSpacing.s3,
+            ),
+            decoration: BoxDecoration(
+              color: tokens.card,
+              border: Border(bottom: BorderSide(color: tokens.border)),
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'Setting Tampilan',
+                        style: SiataTypography.lg.copyWith(color: tokens.text),
+                      ),
+                      Text(
+                        'DISPLAY',
+                        style: SiataTypography.xs.copyWith(
+                          color: tokens.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
           Flexible(
             child: SingleChildScrollView(
@@ -178,10 +204,10 @@ class TampilanPanel extends ConsumerWidget {
                             for (final (mode, label) in _directions)
                               SizedBox(
                                 width: 88,
-                                child: LvButton(
-                                  caption: label,
-                                  height: 34,
-                                  fontSize: 12,
+                                child: SiataButton(
+                                  label: label,
+                                  variant: SiataButtonVariant.secondary,
+                                  minHeight: 36,
                                   onPressed: colors.graMode == mode
                                       ? null
                                       : () => svc.updateTampilan(graMode: mode),
@@ -312,13 +338,11 @@ class TampilanPanel extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
             child: Align(
               alignment: Alignment.centerRight,
-              child: SizedBox(
-                width: 120,
-                child: LvButton(
-                  caption: 'Close',
-                  height: 38,
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
+              child: SiataButton(
+                label: 'Close',
+                variant: SiataButtonVariant.secondary,
+                minHeight: SiataSizes.compactButtonHeight,
+                onPressed: () => Navigator.of(context).pop(),
               ),
             ),
           ),

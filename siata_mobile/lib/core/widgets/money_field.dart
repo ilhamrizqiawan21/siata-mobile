@@ -85,22 +85,20 @@ class _MoneyFieldState extends State<MoneyField> {
       focusNode: _focus,
       enabled: widget.enabled,
       textAlign: TextAlign.right,
-      // Fields are white-filled; the theme's body colour is FORECOLOR (white).
-      style: const TextStyle(color: Colors.black),
-      cursorColor: Colors.black,
+      style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+      cursorColor: Theme.of(context).colorScheme.onSurface,
       keyboardType: TextInputType.numberWithOptions(
         signed: widget.allowNegative,
       ),
+      scrollPadding: const EdgeInsets.only(bottom: 120),
       textInputAction: widget.textInputAction,
       inputFormatters: <TextInputFormatter>[
         _MoneyFormatter(widget.allowNegative),
       ],
       decoration: InputDecoration(
         prefixText: 'Rp ',
-        prefixStyle: const TextStyle(color: Colors.black),
+        prefixStyle: TextStyle(color: Theme.of(context).colorScheme.onSurface),
         labelText: widget.labelText,
-        filled: true,
-        fillColor: Colors.white,
       ),
       onChanged: (String v) => widget.onChanged?.call(parseRp(v)),
       onSubmitted: widget.onSubmitted,

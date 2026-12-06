@@ -5,10 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/db/app_database.dart';
 import '../../core/format/money.dart';
 import '../../core/result.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/widgets/data_table_view.dart';
-import '../../core/widgets/gradient_header.dart';
-import '../../core/widgets/lv_button.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/design_system.dart';
 import '../../core/widgets/siata_dialogs.dart';
 import '../nasabah/excel_io.dart';
 import 'peminjam_form.dart';
@@ -85,6 +83,105 @@ class _PeminjamListScreenState extends ConsumerState<PeminjamListScreen> {
     setState(() => _selectedNomor = null);
   }
 
+  Future<void> _showDetail(PeminjamRow row) async {
+    final lunas = row.sisa == 0;
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext ctx) {
+        final tokens = SiataTokens.of(ctx);
+        return AlertDialog(
+          title: Text(
+            'Detail Peminjam',
+            style: SiataTypography.lg.copyWith(color: tokens.text),
+          ),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    row.nama,
+                    style: SiataTypography.xl.copyWith(color: tokens.text),
+                  ),
+                  Text(
+                    '${row.nomor} · ${row.jabatan.isEmpty ? '-' : row.jabatan}',
+                    style: SiataTypography.xs.copyWith(color: tokens.textMuted),
+                  ),
+                  const SizedBox(height: SiataSpacing.s2),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SiataStatusChip(
+                      label: lunas ? 'LUNAS' : 'BELUM LUNAS',
+                      tone: lunas
+                          ? SiataStatusTone.success
+                          : SiataStatusTone.warning,
+                    ),
+                  ),
+                  const SizedBox(height: SiataSpacing.s3),
+                  _detailRow(tokens, 'Alamat', row.alamat),
+                  _detailRow(tokens, 'NOHP', row.nohp),
+                  const Divider(),
+                  _detailRow(tokens, 'Total', 'Rp ${fmtRp(row.total)}'),
+                  _detailRow(tokens, 'Bayar', 'Rp ${fmtRp(row.bayar)}'),
+                  _detailRow(tokens, 'Sisa', 'Rp ${fmtRp(row.sisa)}'),
+                ],
+              ),
+            ),
+          ),
+          actions: <Widget>[
+            SiataButton(
+              label: 'Pembayaran',
+              variant: SiataButtonVariant.secondary,
+              minHeight: SiataSizes.compactButtonHeight,
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                context.push('/bayar');
+              },
+            ),
+            SiataButton(
+              label: 'Edit',
+              minHeight: SiataSizes.compactButtonHeight,
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                _openForm(row);
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _detailRow(SiataTokens tokens, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: <Widget>[
+          SizedBox(
+            width: 80,
+            child: Text(
+              label,
+              style: SiataTypography.xs.copyWith(color: tokens.textMuted),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value.isEmpty ? '—' : value,
+              textAlign: TextAlign.right,
+              style: SiataTypography.sm.copyWith(
+                color: tokens.text,
+                fontWeight: FontWeight.w600,
+                fontFeatures: SiataTypography.tabularFeatures,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _refresh() {
     _searchController.clear();
     setState(() {
@@ -94,59 +191,66 @@ class _PeminjamListScreenState extends ConsumerState<PeminjamListScreen> {
     });
   }
 
-  Widget _actionBtn(String label, IconData icon, VoidCallback? onPressed) {
-    return SizedBox(
-      width: 108,
-      child: LvButton(
-        caption: label,
-        icon: icon,
-        height: 36,
-        fontSize: 12,
-        onPressed: onPressed,
-      ),
+  Widget _actionBtn(
+    String label,
+    IconData icon,
+    VoidCallback? onPressed, {
+    bool destructive = false,
+  }) {
+    return SiataButton(
+      label: label,
+      icon: icon,
+      variant: destructive
+          ? SiataButtonVariant.destructive
+          : SiataButtonVariant.secondary,
+      minHeight: 38,
+      onPressed: onPressed,
     );
   }
 
-  Widget _totalCol(String label, int value) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: Colors.black,
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
+  Widget _totalCol(SiataTokens tokens, String label, int value) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: SiataSpacing.s2,
+        vertical: SiataSpacing.s1 + 2,
+      ),
+      decoration: BoxDecoration(
+        color: tokens.cardSubtle,
+        borderRadius: BorderRadius.circular(SiataRadius.control),
+        border: Border.all(color: tokens.border),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: SiataTypography.xs.copyWith(
+              color: tokens.textMuted,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
-        const SizedBox(height: 2),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          color: const Color(0xFFC0FFC0),
-          alignment: Alignment.centerRight,
-          child: FittedBox(
+          const SizedBox(height: 2),
+          FittedBox(
             fit: BoxFit.scaleDown,
-            alignment: Alignment.centerRight,
             child: Text(
               fmtRp(value),
-              style: const TextStyle(
-                color: Color(0xFFFF0000),
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
+              style: SiataTypography.sm.copyWith(
+                color: tokens.text,
+                fontWeight: FontWeight.w700,
+                fontFeatures: SiataTypography.tabularFeatures,
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = SiataColors.of(context);
+    final tokens = SiataTokens.of(context);
     final allRows = ref.watch(peminjamListProvider).value ?? <PeminjamRow>[];
     final rows = _filtered(allRows);
     final selected = _selectedRow(rows);
@@ -158,225 +262,253 @@ class _PeminjamListScreenState extends ConsumerState<PeminjamListScreen> {
     final sumBayar = rows.fold<int>(0, (int a, PeminjamRow r) => a + r.bayar);
     final sumSisa = rows.fold<int>(0, (int a, PeminjamRow r) => a + r.sisa);
 
-    return Scaffold(
-      appBar: AppBar(
-        foregroundColor: colors.foreColor,
-        flexibleSpace: const GradientHeader(height: double.infinity),
-        title: const Text('Data Peminjam'),
-        actions: <Widget>[
+    return AppScaffold(
+      title: 'Data Peminjam',
+      subtitle: 'Operasional / Pinjaman',
+      actions: <Widget>[
+        if (selected != null)
           IconButton(
-            tooltip: 'Transaksi Pinjaman',
-            icon: const Icon(Icons.request_quote),
-            onPressed: () => context.push('/pinjaman'),
+            tooltip: 'Detail Peminjam',
+            icon: Icon(Icons.info_outline_rounded, color: tokens.primary),
+            onPressed: () => _showDetail(selected),
           ),
-          IconButton(
-            tooltip: 'Pembayaran',
-            icon: const Icon(Icons.payments),
-            onPressed: () => context.push('/bayar'),
-          ),
-        ],
-      ),
-      body: Column(
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  flex: 3,
-                  child: TextField(
-                    controller: _searchController,
-                    style: const TextStyle(color: Colors.black, fontSize: 13),
-                    cursorColor: Colors.black,
-                    textInputAction: TextInputAction.search,
-                    onChanged: (String v) => setState(() => _query = v),
-                    onSubmitted: (String v) => setState(() => _query = v),
-                    decoration: InputDecoration(
-                      hintText: 'Cari Nama ...',
-                      hintStyle: const TextStyle(color: Colors.black54),
-                      isDense: true,
-                      filled: true,
-                      fillColor: const Color(0xFFFFFFC0),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 10,
-                      ),
-                      suffixIcon: IconButton(
-                        tooltip: 'Search',
-                        icon: const Icon(Icons.search, color: Colors.black),
-                        onPressed: () =>
-                            setState(() => _query = _searchController.text),
+        IconButton(
+          tooltip: 'Transaksi Pinjaman',
+          icon: const Icon(Icons.request_quote_outlined),
+          onPressed: () => context.push('/pinjaman'),
+        ),
+        IconButton(
+          tooltip: 'Pembayaran',
+          icon: const Icon(Icons.payments_outlined),
+          onPressed: () => context.push('/bayar'),
+        ),
+      ],
+      body: SafeArea(
+        top: false,
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints box) {
+            final headerCard = Padding(
+              padding: const EdgeInsets.fromLTRB(
+                SiataSpacing.s3,
+                SiataSpacing.s3,
+                SiataSpacing.s3,
+                SiataSpacing.s2,
+              ),
+              child: SiataSectionCard(
+                padding: const EdgeInsets.all(SiataSpacing.s3),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          flex: 3,
+                          child: TextField(
+                            controller: _searchController,
+                            style: SiataTypography.sm.copyWith(
+                              color: tokens.text,
+                            ),
+                            textInputAction: TextInputAction.search,
+                            onChanged: (String v) => setState(() => _query = v),
+                            onSubmitted: (String v) =>
+                                setState(() => _query = v),
+                            decoration: InputDecoration(
+                              hintText: 'Cari Nama ...',
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 10,
+                              ),
+                              suffixIcon: IconButton(
+                                tooltip: 'Search',
+                                icon: Icon(
+                                  Icons.search_rounded,
+                                  color: tokens.textMuted,
+                                ),
+                                onPressed: () => setState(
+                                  () => _query = _searchController.text,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: SiataSpacing.s2),
+                        Expanded(
+                          flex: 2,
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _filter,
+                            isExpanded: true,
+                            style: SiataTypography.sm.copyWith(
+                              color: tokens.text,
+                            ),
+                            decoration: const InputDecoration(
+                              labelText: 'Tampilkan',
+                              isDense: true,
+                            ),
+                            items: <DropdownMenuItem<String>>[
+                              for (final opt in _filterOptions)
+                                DropdownMenuItem<String>(
+                                  value: opt,
+                                  child: Text(opt),
+                                ),
+                            ],
+                            onChanged: (String? v) {
+                              if (v != null) setState(() => _filter = v);
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: SiataSpacing.s2),
+                    Wrap(
+                      spacing: SiataSpacing.s2,
+                      runSpacing: SiataSpacing.s2,
+                      children: <Widget>[
+                        _actionBtn(
+                          'Tambah',
+                          Icons.add_rounded,
+                          () => _openForm(),
+                        ),
+                        _actionBtn(
+                          'Edit',
+                          Icons.edit_outlined,
+                          selected == null ? null : () => _openForm(selected),
+                        ),
+                        _actionBtn(
+                          'Hapus',
+                          Icons.delete_outline_rounded,
+                          selected == null ? null : () => _hapus(selected),
+                          destructive: true,
+                        ),
+                        _actionBtn('Refresh', Icons.refresh_rounded, _refresh),
+                        _actionBtn(
+                          'Ekspor',
+                          Icons.table_view_outlined,
+                          () => ref
+                              .read(excelServiceProvider)
+                              .sharePeminjamExcel(),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+            final tableArea = rows.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(SiataSpacing.s4),
+                    child: Center(
+                      child: SiataStateView(
+                        kind: _query.trim().isNotEmpty
+                            ? SiataEmptyKind.emptySearch
+                            : SiataEmptyKind.empty,
+                        title: _query.trim().isNotEmpty
+                            ? 'Tidak ada hasil untuk pencarian ini.'
+                            : 'Belum ada peminjam.',
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 2,
-                  child: DropdownButtonFormField<String>(
-                    initialValue: _filter,
-                    isExpanded: true,
-                    dropdownColor: Colors.white,
-                    style: const TextStyle(color: Colors.black, fontSize: 13),
-                    decoration: const InputDecoration(
-                      labelText: 'Tampilkan',
-                      labelStyle: TextStyle(color: Colors.black87),
-                      isDense: true,
-                      filled: true,
-                      fillColor: Colors.white,
+                  )
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: SiataSpacing.s3,
                     ),
-                    items: <DropdownMenuItem<String>>[
-                      for (final opt in _filterOptions)
-                        DropdownMenuItem<String>(value: opt, child: Text(opt)),
-                    ],
-                    onChanged: (String? v) {
-                      if (v != null) setState(() => _filter = v);
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: <Widget>[
-                _actionBtn('Tambah', Icons.add, () => _openForm()),
-                _actionBtn(
-                  'Edit',
-                  Icons.edit,
-                  selected == null ? null : () => _openForm(selected),
-                ),
-                _actionBtn(
-                  'Hapus',
-                  Icons.delete,
-                  selected == null ? null : () => _hapus(selected),
-                ),
-                _actionBtn('Refresh', Icons.refresh, _refresh),
-                _actionBtn(
-                  'Ekspor',
-                  Icons.table_view,
-                  () => ref.read(excelServiceProvider).sharePeminjamExcel(),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: DataTableView<PeminjamRow>(
-              selectedIndex: selectedIndex,
-              onRowTap: (PeminjamRow row, int _) =>
-                  setState(() => _selectedNomor = row.nomor),
-              columns: <TableColumn<PeminjamRow>>[
-                TableColumn<PeminjamRow>(
-                  label: 'NOMOR',
-                  text: (PeminjamRow r) => r.nomor.toString(),
-                  compare: (PeminjamRow r) => r.nomor,
-                  flex: 2,
-                  minWidth: tableColMinWidth(
-                    context,
-                    'NOMOR',
-                    rows.map((PeminjamRow r) => r.nomor.toString()),
-                  ),
-                ),
-                TableColumn<PeminjamRow>(
-                  label: 'NAMA',
-                  text: (PeminjamRow r) => r.nama,
-                  flex: 4,
-                  minWidth: tableColMinWidth(
-                    context,
-                    'NAMA',
-                    rows.map((PeminjamRow r) => r.nama),
-                  ),
-                ),
-                TableColumn<PeminjamRow>(
-                  label: 'JABATAN',
-                  text: (PeminjamRow r) => r.jabatan,
-                  flex: 3,
-                  minWidth: tableColMinWidth(
-                    context,
-                    'JABATAN',
-                    rows.map((PeminjamRow r) => r.jabatan),
-                  ),
-                ),
-                TableColumn<PeminjamRow>(
-                  label: 'ALAMAT',
-                  text: (PeminjamRow r) => r.alamat,
-                  flex: 3,
-                  minWidth: tableColMinWidth(
-                    context,
-                    'ALAMAT',
-                    rows.map((PeminjamRow r) => r.alamat),
-                  ),
-                ),
-                TableColumn<PeminjamRow>(
-                  label: 'NOHP',
-                  text: (PeminjamRow r) => r.nohp,
-                  flex: 3,
-                  minWidth: tableColMinWidth(
-                    context,
-                    'NOHP',
-                    rows.map((PeminjamRow r) => r.nohp),
-                  ),
-                ),
-                TableColumn<PeminjamRow>(
-                  label: 'TOTAL',
-                  text: (PeminjamRow r) => fmtRp(r.total),
-                  compare: (PeminjamRow r) => r.total,
-                  alignRight: true,
-                  flex: 3,
-                  minWidth: tableColMinWidth(
-                    context,
-                    'TOTAL',
-                    rows.map((PeminjamRow r) => fmtRp(r.total)),
-                  ),
-                ),
-                TableColumn<PeminjamRow>(
-                  label: 'BAYAR',
-                  text: (PeminjamRow r) => fmtRp(r.bayar),
-                  compare: (PeminjamRow r) => r.bayar,
-                  alignRight: true,
-                  flex: 3,
-                  minWidth: tableColMinWidth(
-                    context,
-                    'BAYAR',
-                    rows.map((PeminjamRow r) => fmtRp(r.bayar)),
-                  ),
-                ),
-                TableColumn<PeminjamRow>(
-                  label: 'SISA',
-                  text: (PeminjamRow r) => fmtRp(r.sisa),
-                  compare: (PeminjamRow r) => r.sisa,
-                  alignRight: true,
-                  flex: 3,
-                  minWidth: tableColMinWidth(
-                    context,
-                    'SISA',
-                    rows.map((PeminjamRow r) => fmtRp(r.sisa)),
-                  ),
-                ),
-              ],
-              rows: rows,
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Container(
-              color: const Color(0xFFE0E0E0),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: SiataDenseTable<PeminjamRow>(
+                      selectedIndex: selectedIndex,
+                      onRowTap: (PeminjamRow row, int _) =>
+                          setState(() => _selectedNomor = row.nomor),
+                      columns: <SiataTableColumn<PeminjamRow>>[
+                        SiataTableColumn<PeminjamRow>(
+                          label: 'NOMOR',
+                          text: (PeminjamRow r) => r.nomor.toString(),
+                          flex: 2,
+                          minWidth: 64,
+                        ),
+                        SiataTableColumn<PeminjamRow>(
+                          label: 'NAMA',
+                          text: (PeminjamRow r) => r.nama,
+                          flex: 4,
+                          minWidth: 112,
+                        ),
+                        SiataTableColumn<PeminjamRow>(
+                          label: 'JABATAN',
+                          text: (PeminjamRow r) => r.jabatan,
+                          flex: 3,
+                          minWidth: 88,
+                        ),
+                        SiataTableColumn<PeminjamRow>(
+                          label: 'ALAMAT',
+                          text: (PeminjamRow r) => r.alamat,
+                          flex: 3,
+                          minWidth: 96,
+                        ),
+                        SiataTableColumn<PeminjamRow>(
+                          label: 'NOHP',
+                          text: (PeminjamRow r) => r.nohp,
+                          flex: 3,
+                          minWidth: 96,
+                        ),
+                        SiataTableColumn<PeminjamRow>(
+                          label: 'TOTAL',
+                          text: (PeminjamRow r) => fmtRp(r.total),
+                          numeric: true,
+                          flex: 3,
+                          minWidth: 88,
+                        ),
+                        SiataTableColumn<PeminjamRow>(
+                          label: 'BAYAR',
+                          text: (PeminjamRow r) => fmtRp(r.bayar),
+                          numeric: true,
+                          flex: 3,
+                          minWidth: 88,
+                        ),
+                        SiataTableColumn<PeminjamRow>(
+                          label: 'SISA',
+                          text: (PeminjamRow r) => fmtRp(r.sisa),
+                          numeric: true,
+                          flex: 3,
+                          minWidth: 88,
+                        ),
+                      ],
+                      rows: rows,
+                    ),
+                  );
+            final footer = Container(
+              decoration: BoxDecoration(
+                color: tokens.card,
+                border: Border(top: BorderSide(color: tokens.border)),
+              ),
+              padding: const EdgeInsets.symmetric(
+                horizontal: SiataSpacing.s3,
+                vertical: SiataSpacing.s2,
+              ),
               child: Row(
                 children: <Widget>[
-                  Expanded(child: _totalCol('TOTAL', sumTotal)),
-                  const SizedBox(width: 6),
-                  Expanded(child: _totalCol('BAYAR', sumBayar)),
-                  const SizedBox(width: 6),
-                  Expanded(child: _totalCol('SISA', sumSisa)),
+                  Expanded(child: _totalCol(tokens, 'TOTAL', sumTotal)),
+                  const SizedBox(width: SiataSpacing.s2),
+                  Expanded(child: _totalCol(tokens, 'BAYAR', sumBayar)),
+                  const SizedBox(width: SiataSpacing.s2),
+                  Expanded(child: _totalCol(tokens, 'SISA', sumSisa)),
                 ],
               ),
-            ),
-          ),
-        ],
+            );
+            final scale = MediaQuery.textScalerOf(context).scale(1.0);
+            if (box.maxHeight < 480 * scale) {
+              return SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[headerCard, tableArea, footer],
+                ),
+              );
+            }
+            return Column(
+              children: <Widget>[
+                headerCard,
+                Expanded(child: tableArea),
+                footer,
+              ],
+            );
+          },
+        ),
       ),
     );
   }

@@ -6,9 +6,8 @@ import 'package:printing/printing.dart';
 
 import '../../core/db/app_database.dart';
 import '../../core/result.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/widgets/gradient_header.dart';
-import '../../core/widgets/lv_button.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/design_system.dart';
 import '../../core/widgets/number_field.dart';
 import '../../core/widgets/siata_dialogs.dart';
 import '../nasabah/nasabah_service.dart';
@@ -93,9 +92,11 @@ class _MasterBukuScreenState extends ConsumerState<MasterBukuScreen> {
       if (preview.items.isEmpty) {
         // TODO(spec): original FRMPRINTBUKU has no empty-customer message;
         // conservative guard.
+        setState(() => _loading = false);
         await showError(context, 'Data Kosong', 'Data nasabah belum tersedia.');
         return;
       }
+      setState(() => _loading = false);
       await showInfo(context, 'Catatan :', _identitasNote);
       if (!mounted) return;
       final bytes = await buildMasterIdentitasPdf(preview);
@@ -112,6 +113,7 @@ class _MasterBukuScreenState extends ConsumerState<MasterBukuScreen> {
     try {
       final preview = await _refreshPreview();
       if (!mounted || preview == null) return;
+      setState(() => _loading = false);
       await showInfo(context, 'Master Sampul Tabungan', _sampulInstructions);
       if (!mounted) return;
       final bytes = await buildMasterSampulPdf(preview);
@@ -128,6 +130,7 @@ class _MasterBukuScreenState extends ConsumerState<MasterBukuScreen> {
     try {
       final preview = await _refreshPreview();
       if (!mounted || preview == null) return;
+      setState(() => _loading = false);
       await showInfo(context, 'Master Buku Tabungan', _bukuInstructions);
       if (!mounted) return;
       final bytes = await buildMasterBukuPdf(preview);
@@ -140,7 +143,7 @@ class _MasterBukuScreenState extends ConsumerState<MasterBukuScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = SiataColors.of(context);
+    final tokens = SiataTokens.of(context);
     final kelasRows = ref.watch(kelasListProvider).value ?? <KelasRow>[];
     final kelasNames = kelasRows.map((KelasRow k) => k.kelas).toList();
     if (_selectedKelas == null && kelasNames.isNotEmpty) {
@@ -154,25 +157,31 @@ class _MasterBukuScreenState extends ConsumerState<MasterBukuScreen> {
     final i1 = (preview?.settings.i1 ?? 0).clamp(0, 30);
     final i2 = (preview?.settings.i2 ?? 0).clamp(0, 10);
 
-    return Scaffold(
-      appBar: AppBar(
-        foregroundColor: colors.foreColor,
-        flexibleSpace: const GradientHeader(height: double.infinity),
-        title: const Text('Print Buku'),
-      ),
-      body: Column(
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
+    return AppScaffold(
+      title: 'Print Buku',
+      subtitle: 'Operasional / Master Buku',
+      body: SafeArea(
+        top: false,
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints box) {
+            final headerCard = Padding(
+              padding: const EdgeInsets.fromLTRB(
+                SiataSpacing.s3,
+                SiataSpacing.s3,
+                SiataSpacing.s3,
+                SiataSpacing.s2,
+              ),
+              child: SiataSectionCard(
+                padding: const EdgeInsets.all(SiataSpacing.s3),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    const Text(
+                    Text(
                       'Cetak Identitas berdasarkan',
-                      style: TextStyle(fontWeight: FontWeight.bold),
+                      style: SiataTypography.sm.copyWith(
+                        color: tokens.text,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     RadioGroup<MasterBukuFilterMode>(
                       groupValue: _mode,
@@ -221,7 +230,6 @@ class _MasterBukuScreenState extends ConsumerState<MasterBukuScreen> {
                         initialValue: _selectedKelas,
                         decoration: const InputDecoration(
                           labelText: 'Kelas',
-                          border: OutlineInputBorder(),
                           isDense: true,
                         ),
                         items: kelasNames
@@ -237,20 +245,19 @@ class _MasterBukuScreenState extends ConsumerState<MasterBukuScreen> {
                           _refreshPreview();
                         },
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: SiataSpacing.s2),
                     ],
                     if (_mode == MasterBukuFilterMode.nomor) ...<Widget>[
                       NumberField(
                         controller: _nomorCtrl,
                         decoration: const InputDecoration(
                           labelText: 'No Rekening',
-                          border: OutlineInputBorder(),
                           isDense: true,
                         ),
                         textInputAction: TextInputAction.done,
                         onSubmitted: (_) => _refreshPreview(),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: SiataSpacing.s2),
                     ],
                     Container(
                       padding: EdgeInsets.fromLTRB(
@@ -260,9 +267,11 @@ class _MasterBukuScreenState extends ConsumerState<MasterBukuScreen> {
                         10,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.grey.shade100,
-                        border: Border.all(color: Colors.grey.shade400),
-                        borderRadius: BorderRadius.circular(6),
+                        color: tokens.cardSubtle,
+                        border: Border.all(color: tokens.border),
+                        borderRadius: BorderRadius.circular(
+                          SiataRadius.control,
+                        ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -270,84 +279,89 @@ class _MasterBukuScreenState extends ConsumerState<MasterBukuScreen> {
                           if (firstItem != null) ...<Widget>[
                             Text(
                               'No. Rek : ${firstItem.nomor}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: Colors.black,
+                              style: SiataTypography.sm.copyWith(
+                                color: tokens.text,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             Text(
                               firstItem.nama,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: Colors.black,
+                              style: SiataTypography.sm.copyWith(
+                                color: tokens.text,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             Text(
                               '> ${firstItem.kelas} <',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: Colors.black,
+                              style: SiataTypography.sm.copyWith(
+                                color: tokens.text,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             if (firstItem.alamat.isNotEmpty)
                               Text(
                                 firstItem.alamat,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.black,
+                                style: SiataTypography.sm.copyWith(
+                                  color: tokens.text,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             Text(
                               firstItem.sekolah,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: Colors.black,
+                              style: SiataTypography.sm.copyWith(
+                                color: tokens.text,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             if (preview?.lastTrxTimeText != null) ...<Widget>[
                               const SizedBox(height: 4),
                               Text(
                                 preview!.lastTrxTimeText!,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.black87,
+                                style: SiataTypography.xs.copyWith(
+                                  color: tokens.textMuted,
                                 ),
                               ),
                             ],
                             if (preview?.lastTrxSummaryText != null)
                               Text(
                                 preview!.lastTrxSummaryText!,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.black87,
+                                style: SiataTypography.xs.copyWith(
+                                  color: tokens.textMuted,
                                 ),
                               ),
                           ] else
-                            const Text(
+                            Text(
                               'Preview identitas nasabah',
-                              style: TextStyle(color: Colors.black54),
+                              style: SiataTypography.xs.copyWith(
+                                color: tokens.textMuted,
+                              ),
                             ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: SiataSpacing.s3),
                     Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                      spacing: SiataSpacing.s2,
+                      runSpacing: SiataSpacing.s2,
                       children: <Widget>[
-                        LvButton(
-                          caption: 'Identitas Buku Tabungan',
-                          icon: Icons.badge,
+                        SiataButton(
+                          label: 'Identitas Buku Tabungan',
+                          icon: Icons.badge_outlined,
+                          minHeight: SiataSizes.compactButtonHeight,
                           onPressed: _loading ? null : _cetakIdentitas,
                         ),
-                        LvButton(
-                          caption: 'Master Sampul Tabungan',
-                          icon: Icons.book,
+                        SiataButton(
+                          label: 'Master Sampul Tabungan',
+                          variant: SiataButtonVariant.secondary,
+                          icon: Icons.book_outlined,
+                          minHeight: SiataSizes.compactButtonHeight,
                           onPressed: _loading ? null : _cetakSampul,
                         ),
-                        LvButton(
-                          caption: 'Master Buku Tabungan',
-                          icon: Icons.menu_book,
+                        SiataButton(
+                          label: 'Master Buku Tabungan',
+                          variant: SiataButtonVariant.secondary,
+                          icon: Icons.menu_book_outlined,
+                          minHeight: SiataSizes.compactButtonHeight,
                           onPressed: _loading ? null : _cetakBuku,
                         ),
                       ],
@@ -355,12 +369,16 @@ class _MasterBukuScreenState extends ConsumerState<MasterBukuScreen> {
                   ],
                 ),
               ),
-            ),
-          ),
-          Expanded(
-            child: _pdfBytes == null
-                ? const Center(
-                    child: Text('Pilih jenis cetak di atas untuk preview PDF'),
+            );
+            final previewArea = _pdfBytes == null
+                ? const Padding(
+                    padding: EdgeInsets.all(SiataSpacing.s4),
+                    child: Center(
+                      child: SiataStateView(
+                        kind: SiataEmptyKind.empty,
+                        title: 'Pilih jenis cetak di atas untuk preview PDF',
+                      ),
+                    ),
                   )
                 : PdfPreview(
                     build: (_) async => _pdfBytes!,
@@ -368,9 +386,30 @@ class _MasterBukuScreenState extends ConsumerState<MasterBukuScreen> {
                     allowSharing: true,
                     canChangePageFormat: false,
                     canChangeOrientation: false,
-                  ),
-          ),
-        ],
+                  );
+            final scale = MediaQuery.textScalerOf(context).scale(1.0);
+            if (box.maxHeight < 660 * scale) {
+              return SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    headerCard,
+                    if (_pdfBytes == null)
+                      previewArea
+                    else
+                      SizedBox(height: 280, child: previewArea),
+                  ],
+                ),
+              );
+            }
+            return Column(
+              children: <Widget>[
+                headerCard,
+                Expanded(child: previewArea),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

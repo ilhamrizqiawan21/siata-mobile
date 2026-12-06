@@ -8,9 +8,8 @@ import 'package:printing/printing.dart';
 import '../../core/format/money.dart';
 import '../../core/result.dart';
 import '../../core/session.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/widgets/gradient_header.dart';
-import '../../core/widgets/lv_button.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/design_system.dart';
 import '../../core/widgets/siata_dialogs.dart';
 import 'cetak_service.dart';
 import 'pdf/cetak_pdf.dart';
@@ -75,38 +74,45 @@ class _StrukScreenState extends ConsumerState<StrukScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = SiataColors.of(context);
+    final tokens = SiataTokens.of(context);
     final model = _model;
 
-    return Scaffold(
-      appBar: AppBar(
-        foregroundColor: colors.foreColor,
-        flexibleSpace: const GradientHeader(height: double.infinity),
-        title: const Text('Print Struk'),
-      ),
-      body: Column(
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
+    return AppScaffold(
+      title: 'Print Struk',
+      subtitle: 'Operasional / Cetak Struk',
+      body: SafeArea(
+        top: false,
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints box) {
+            final headerCard = Padding(
+              padding: const EdgeInsets.fromLTRB(
+                SiataSpacing.s3,
+                SiataSpacing.s3,
+                SiataSpacing.s3,
+                SiataSpacing.s2,
+              ),
+              child: SiataSectionCard(
+                padding: const EdgeInsets.all(SiataSpacing.s3),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    Row(
+                    Wrap(
+                      spacing: SiataSpacing.s2,
+                      runSpacing: SiataSpacing.s2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: <Widget>[
-                        const Text(
+                        Text(
                           'Lebar Kertas:',
-                          style: TextStyle(fontWeight: FontWeight.bold),
+                          style: SiataTypography.sm.copyWith(
+                            color: tokens.text,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                        const SizedBox(width: 12),
                         ChoiceChip(
                           label: const Text('58 mm'),
                           selected: _paperWidthMm == 58,
                           onSelected: (_) => _changePaperWidth(58),
                         ),
-                        const SizedBox(width: 8),
                         ChoiceChip(
                           label: const Text('80 mm'),
                           selected: _paperWidthMm == 80,
@@ -115,53 +121,112 @@ class _StrukScreenState extends ConsumerState<StrukScreen> {
                       ],
                     ),
                     if (model != null) ...<Widget>[
-                      const SizedBox(height: 8),
-                      const Divider(height: 1),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: SiataSpacing.s2),
+                      const Divider(),
+                      const SizedBox(height: SiataSpacing.s2),
                       Text(
                         'BUKTI TRANSAKSI - ${model.jenis}',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                        style: SiataTypography.sm.copyWith(
+                          color: tokens.text,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                      Text('No. Transaksi : ${model.noTransaksi}'),
+                      Text(
+                        'No. Transaksi : ${model.noTransaksi}',
+                        style: SiataTypography.xs.copyWith(
+                          color: tokens.textMuted,
+                        ),
+                      ),
                       Text(
                         'No. Rekening  : ${model.noRekening} (${model.nama})',
+                        style: SiataTypography.xs.copyWith(
+                          color: tokens.textMuted,
+                        ),
                       ),
-                      Text('Jumlah        : Rp ${fmtRp(model.jumlah)}'),
-                      Text('Saldo Akhir   : Rp ${fmtRp(model.saldoAkhir)}'),
+                      Text(
+                        'Jumlah        : Rp ${fmtRp(model.jumlah)}',
+                        style: SiataTypography.xs.copyWith(
+                          color: tokens.text,
+                          fontFeatures: SiataTypography.tabularFeatures,
+                        ),
+                      ),
+                      Text(
+                        'Saldo Akhir   : Rp ${fmtRp(model.saldoAkhir)}',
+                        style: SiataTypography.xs.copyWith(
+                          color: tokens.primary,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: SiataTypography.tabularFeatures,
+                        ),
+                      ),
                     ],
                   ],
                 ),
               ),
-            ),
-          ),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
+            );
+            final previewArea = _loading
+                ? const Padding(
+                    padding: EdgeInsets.all(SiataSpacing.s4),
+                    child: SiataStateView(
+                      kind: SiataEmptyKind.loading,
+                      title: 'Membuat PDF struk...',
+                    ),
+                  )
                 : _pdfBytes == null
-                ? const Center(child: Text('Struk tidak tersedia'))
+                ? const Padding(
+                    padding: EdgeInsets.all(SiataSpacing.s4),
+                    child: Center(
+                      child: SiataStateView(
+                        kind: SiataEmptyKind.empty,
+                        title: 'Struk tidak tersedia',
+                      ),
+                    ),
+                  )
                 : PdfPreview(
                     build: (_) async => _pdfBytes!,
                     allowPrinting: true,
                     allowSharing: true,
                     canChangePageFormat: false,
                     canChangeOrientation: false,
-                  ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: LvButton(
-                    caption: 'Close',
-                    icon: Icons.close,
-                    onPressed: () => context.pop(),
-                  ),
+                  );
+            final closeFooter = Container(
+              decoration: BoxDecoration(
+                color: tokens.card,
+                border: Border(top: BorderSide(color: tokens.border)),
+              ),
+              padding: const EdgeInsets.all(SiataSpacing.s3),
+              child: SiataButton(
+                label: 'Close',
+                variant: SiataButtonVariant.secondary,
+                icon: Icons.close_rounded,
+                fullWidth: true,
+                onPressed: () => context.pop(),
+              ),
+            );
+            final scale = MediaQuery.textScalerOf(context).scale(1.0);
+            if (box.maxHeight < 480 * scale) {
+              return SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    headerCard,
+                    if (!_loading && _pdfBytes != null)
+                      SizedBox(height: 260, child: previewArea)
+                    else
+                      previewArea,
+                    closeFooter,
+                  ],
                 ),
+              );
+            }
+            return Column(
+              children: <Widget>[
+                headerCard,
+                Expanded(child: previewArea),
+                closeFooter,
               ],
-            ),
-          ),
-        ],
+            );
+          },
+        ),
       ),
     );
   }

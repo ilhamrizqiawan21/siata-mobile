@@ -2,12 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/db/app_database.dart';
 import '../../core/result.dart';
 import '../../core/session.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/gradient_header.dart';
-import '../../core/widgets/lv_button.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/design_system.dart';
 import '../../core/widgets/siata_dialogs.dart';
 import '../nasabah/nasabah_service.dart';
 import '../tabungan/transaksi_service.dart';
@@ -32,10 +31,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     setState(() => _busy = true);
     try {
       final res = await ref.read(backupServiceProvider).backupAndShare();
-      // Reopen DB provider after backup closes it.
-      ref.invalidate(databaseProvider);
       if (!mounted) return;
       if (res case Err<Object>(:final judul, :final pesan)) {
+        setState(() => _busy = false);
         await showError(context, judul, pesan);
       }
     } finally {
@@ -54,10 +52,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       final validation = await svc.validateBackupZip(zipFile);
       if (!mounted) return;
       if (validation case Err<void>(:final judul, :final pesan)) {
+        setState(() => _busy = false);
         await showError(context, judul, pesan);
         return;
       }
 
+      setState(() => _busy = false);
       final confirmed = await showConfirm(
         context,
         'Backup Restore',
@@ -65,16 +65,16 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
       );
       if (!confirmed || !mounted) return;
 
+      setState(() => _busy = true);
       final res = await svc.applyRestoreZip(zipFile);
       if (!mounted) return;
       if (res case Err<void>(:final judul, :final pesan)) {
-        ref.invalidate(databaseProvider);
+        setState(() => _busy = false);
         await showError(context, judul, pesan);
         return;
       }
 
-      // Reopen DB, invalidate cached providers, and return to /login.
-      ref.invalidate(databaseProvider);
+      // Data was copied into the live DB; refresh caches and return to /login.
       ref.invalidate(settingRowProvider);
       ref.invalidate(nasabahListProvider);
       ref.invalidate(kelasListProvider);
@@ -90,44 +90,55 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = SiataColors.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        foregroundColor: colors.foreColor,
-        flexibleSpace: const GradientHeader(height: double.infinity),
-        title: const Text('Backup Restore'),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(14),
-                child: Text(
-                  'Untuk buat file cadangan & mengembalikannya',
-                  style: TextStyle(fontSize: 14),
+    final tokens = SiataTokens.of(context);
+    return AppScaffold(
+      title: 'Backup Restore',
+      subtitle: 'Operasional / Perangkat',
+      maxBodyWidth: 520,
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(SiataSpacing.s4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const SiataStateView(
+                kind: SiataEmptyKind.localStorage,
+                title: 'Penyimpanan lokal',
+                message: 'Untuk buat file cadangan & mengembalikannya. Cadangan dibuat sebagai file ZIP.',
+              ),
+              const SizedBox(height: SiataSpacing.s4),
+              SiataSectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Text(
+                      'Database, logo, dan preferensi',
+                      style: SiataTypography.xs.copyWith(
+                        color: tokens.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: SiataSpacing.s3),
+                    SiataButton(
+                      label: 'Backup Database',
+                      icon: Icons.backup_outlined,
+                      loading: _busy,
+                      fullWidth: true,
+                      onPressed: _busy ? null : _backup,
+                    ),
+                    const SizedBox(height: SiataSpacing.s3),
+                    SiataButton(
+                      label: 'Restore Database',
+                      variant: SiataButtonVariant.secondary,
+                      icon: Icons.restore_rounded,
+                      fullWidth: true,
+                      onPressed: _busy ? null : _restore,
+                    ),
+                  ],
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
-            LvButton(
-              caption: 'Backup Database',
-              icon: Icons.backup,
-              onPressed: _busy ? null : _backup,
-            ),
-            const SizedBox(height: 12),
-            LvButton(
-              caption: 'Restore Database',
-              icon: Icons.restore,
-              onPressed: _busy ? null : _restore,
-            ),
-            if (_busy) ...<Widget>[
-              const SizedBox(height: 20),
-              const Center(child: CircularProgressIndicator()),
             ],
-          ],
+          ),
         ),
       ),
     );

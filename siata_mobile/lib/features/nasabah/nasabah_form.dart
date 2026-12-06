@@ -5,10 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/db/app_database.dart';
 import '../../core/format/money.dart';
 import '../../core/result.dart';
-import '../../core/theme/app_theme.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/design_system.dart';
 import '../../core/widgets/enter_next_form.dart';
-import '../../core/widgets/gradient_header.dart';
-import '../../core/widgets/lv_button.dart';
 import '../../core/widgets/number_field.dart';
 import '../../core/widgets/siata_dialogs.dart';
 import 'nasabah_service.dart';
@@ -108,7 +107,7 @@ class _NasabahFormScreenState extends ConsumerState<NasabahFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = SiataColors.of(context);
+    final tokens = SiataTokens.of(context);
     final kelasRows = ref.watch(kelasListProvider).value ?? <KelasRow>[];
     final items = <String>[for (final k in kelasRows) k.kelas];
     if (_kelas.isEmpty && items.isNotEmpty) {
@@ -117,125 +116,105 @@ class _NasabahFormScreenState extends ConsumerState<NasabahFormScreen> {
       items.insert(0, _kelas);
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        foregroundColor: colors.foreColor,
-        flexibleSpace: const GradientHeader(height: double.infinity),
-        title: Text(_isEdit ? 'EDIT Nasabah' : 'Tambah Nasabah'),
-      ),
+    return AppScaffold(
+      title: _isEdit ? 'EDIT Nasabah' : 'Tambah Nasabah',
+      subtitle: 'Operasional / Nasabah',
+      maxBodyWidth: SiataBreakpoints.formMaxWidth,
       body: SafeArea(
+        top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(SiataSpacing.s4),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           child: EnterNextForm(
             onSubmit: _save,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                NumberField(
-                  controller: _nomor,
-                  focusNode: _nomorFocus,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: 'Nomor',
-                    filled: true,
-                    fillColor: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _nama,
-                  focusNode: _namaFocus,
-                  textInputAction: TextInputAction.next,
-                  style: const TextStyle(color: Colors.black),
-                  decoration: const InputDecoration(
-                    labelText: 'Nama',
-                    filled: true,
-                    fillColor: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: items.contains(_kelas) ? _kelas : null,
-                        dropdownColor: Colors.white,
-                        style: const TextStyle(color: Colors.black),
-                        decoration: const InputDecoration(
-                          labelText: 'Kelas',
-                          filled: true,
-                          fillColor: Colors.white,
-                        ),
-                        items: <DropdownMenuItem<String>>[
-                          for (final k in items)
-                            DropdownMenuItem<String>(value: k, child: Text(k)),
-                        ],
-                        onChanged: (String? v) {
-                          if (v != null) setState(() => _kelas = v);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      width: 48,
-                      child: LvButton(
-                        caption: '+',
-                        tooltip: 'Tambah Kelas',
-                        onPressed: () => context.push('/kelas'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _alamat,
-                  focusNode: _alamatFocus,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (String _) => _save(),
-                  style: const TextStyle(color: Colors.black),
-                  decoration: const InputDecoration(
-                    labelText: 'Alamat',
-                    filled: true,
-                    fillColor: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  color: Colors.black,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                SiataSectionCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      const Text(
-                        'Saldo Rp.',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      NumberField(
+                        controller: _nomor,
+                        focusNode: _nomorFocus,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(labelText: 'Nomor'),
                       ),
-                      Text(
-                        fmtRp(widget.existing?.saldo ?? 0),
-                        style: const TextStyle(
-                          color: Color(0xFFFFFF00),
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      const SizedBox(height: SiataSpacing.s3),
+                      TextField(
+                        controller: _nama,
+                        focusNode: _namaFocus,
+                        textInputAction: TextInputAction.next,
+                        style: SiataTypography.sm.copyWith(color: tokens.text),
+                        decoration: const InputDecoration(labelText: 'Nama'),
+                      ),
+                      const SizedBox(height: SiataSpacing.s3),
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: items.contains(_kelas)
+                                  ? _kelas
+                                  : null,
+                              style: SiataTypography.sm.copyWith(
+                                color: tokens.text,
+                              ),
+                              decoration: const InputDecoration(
+                                labelText: 'Kelas',
+                              ),
+                              items: <DropdownMenuItem<String>>[
+                                for (final k in items)
+                                  DropdownMenuItem<String>(
+                                    value: k,
+                                    child: Text(k),
+                                  ),
+                              ],
+                              onChanged: (String? v) {
+                                if (v != null) setState(() => _kelas = v);
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: SiataSpacing.s2),
+                          Tooltip(
+                            message: 'Tambah Kelas',
+                            child: SiataButton(
+                              label: '+',
+                              variant: SiataButtonVariant.secondary,
+                              onPressed: () => context.push('/kelas'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: SiataSpacing.s3),
+                      TextField(
+                        controller: _alamat,
+                        focusNode: _alamatFocus,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (String _) => _save(),
+                        style: SiataTypography.sm.copyWith(color: tokens.text),
+                        decoration: const InputDecoration(labelText: 'Alamat'),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: SiataSpacing.s3),
+                SiataBalanceCard(
+                  label: 'Saldo Rp.',
+                  value: fmtRp(widget.existing?.saldo ?? 0),
+                ),
+                const SizedBox(height: SiataSpacing.s5),
                 Row(
                   children: <Widget>[
                     Expanded(
-                      child: LvButton(caption: 'OK', onPressed: _save),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: LvButton(
-                        caption: 'Cancel',
+                      child: SiataButton(
+                        label: 'Cancel',
+                        variant: SiataButtonVariant.secondary,
                         onPressed: () => Navigator.of(context).pop(false),
                       ),
+                    ),
+                    const SizedBox(width: SiataSpacing.s3),
+                    Expanded(
+                      child: SiataButton(label: 'OK', onPressed: _save),
                     ),
                   ],
                 ),

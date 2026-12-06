@@ -4,10 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/result.dart';
 import '../../core/session.dart';
-import '../../core/theme/app_theme.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/design_system.dart';
 import '../../core/widgets/enter_next_form.dart';
-import '../../core/widgets/gradient_header.dart';
-import '../../core/widgets/lv_button.dart';
 import '../../core/widgets/number_field.dart';
 import '../../core/widgets/siata_dialogs.dart';
 import 'auth_service.dart';
@@ -58,83 +57,118 @@ class _TellerScreenState extends ConsumerState<TellerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = SiataColors.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        foregroundColor: colors.foreColor,
-        flexibleSpace: const GradientHeader(height: double.infinity),
-        title: const Text('Teller'),
-        automaticallyImplyLeading: false,
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Image.asset(
-                  'assets/images/FRMTELLER_Picture1_031.jpg',
-                  width: 105,
-                  height: 105,
-                  fit: BoxFit.cover,
-                  errorBuilder: (BuildContext c, Object e, StackTrace? s) =>
-                      const SizedBox(width: 105, height: 105),
+    final tokens = SiataTokens.of(context);
+    return AppScaffold(
+      title: 'SIATA Garuda',
+      subtitle: 'Operasional / Akses',
+      showBackButton: false,
+      body: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints box) {
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(SiataSpacing.s4),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: (box.maxHeight - SiataSpacing.s8).clamp(
+                  0,
+                  double.infinity,
                 ),
-                const SizedBox(width: 12),
-                SizedBox(
-                  width: 190,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      const Text('Nama Teller/Petugas'),
-                      const SizedBox(height: 8),
-                      EnterSubmitShortcut(
-                        onEnter: _ok,
-                        child: TextField(
-                          controller: _name,
-                          focusNode: _focus,
-                          autofocus: true,
-                          textInputAction: TextInputAction.done,
-                          onSubmitted: (String _) => _ok(),
-                          style: const TextStyle(color: Colors.black),
-                          cursorColor: Colors.black,
-                          decoration: const InputDecoration(
-                            isDense: true,
-                            filled: true,
-                            fillColor: Colors.white,
-                            border: OutlineInputBorder(),
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: SiataBreakpoints.authMaxWidth,
+                  ),
+                  child: SiataSectionCard(
+                    padding: const EdgeInsets.all(SiataSpacing.s6),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Row(
+                          children: <Widget>[
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(
+                                SiataRadius.card,
+                              ),
+                              child: Image.asset(
+                                'assets/images/FRMTELLER_Picture1_031.jpg',
+                                width: 64,
+                                height: 64,
+                                fit: BoxFit.cover,
+                                errorBuilder:
+                                    (BuildContext c, Object e, StackTrace? s) =>
+                                        Container(
+                                          width: 64,
+                                          height: 64,
+                                          color: tokens.primarySoft,
+                                          child: Icon(
+                                            Icons.badge_outlined,
+                                            color: tokens.primary,
+                                            size: 28,
+                                          ),
+                                        ),
+                              ),
+                            ),
+                            const SizedBox(width: SiataSpacing.s4),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    'Mulai sesi teller',
+                                    style: SiataTypography.xl.copyWith(
+                                      color: tokens.text,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Nama petugas akan tercatat pada transaksi.',
+                                    style: SiataTypography.xs.copyWith(
+                                      color: tokens.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: SiataSpacing.s5),
+                        EnterSubmitShortcut(
+                          onEnter: _ok,
+                          child: SiataTextField(
+                            label: 'Nama Teller/Petugas',
+                            controller: _name,
+                            focusNode: _focus,
+                            autofocus: true,
+                            hintText: 'Contoh: Dewi Lestari',
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: (String _) => _ok(),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: LvButton(
-                              caption: '&O K',
-                              height: 38,
-                              onPressed: _ok,
+                        const SizedBox(height: SiataSpacing.s5),
+                        Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: SiataButton(
+                                label: 'Close',
+                                variant: SiataButtonVariant.secondary,
+                                onPressed: _close,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: LvButton(
-                              caption: '&Close',
-                              height: 38,
-                              onPressed: _close,
+                            const SizedBox(width: SiataSpacing.s3),
+                            Expanded(
+                              child: SiataButton(label: 'O K', onPressed: _ok),
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

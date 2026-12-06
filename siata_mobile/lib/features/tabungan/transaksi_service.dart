@@ -5,6 +5,7 @@ import '../../core/db/app_database.dart';
 import '../../core/format/dates.dart';
 import '../../core/format/money.dart';
 import '../../core/result.dart';
+import '../../core/theme/app_theme.dart';
 import 'urut_generator.dart';
 
 /// Transaction code stored in `TRANSAKSI.TRX` (ARCHITECTURE §4.2).
@@ -244,6 +245,26 @@ class TransaksiService {
             ? Value<int?>(tabHuruf)
             : const Value.absent(),
         animasi: animasi ?? current.animasi,
+      ),
+    );
+  }
+
+  /// Restores legacy display colour overrides back to factory seed defaults
+  /// so the active `SKIN` (`Garuda` / `Aura-1..14`) drives the full palette.
+  Future<void> resetTampilan() async {
+    final rows = await _db.settingDao.getAll();
+    if (rows.isEmpty) return;
+    final current = rows.first;
+    await _db.settingDao.updateRow(
+      current.copyWith(
+        bgColor: const Value<int?>(LegacySettingDefaults.bgColor),
+        graColor: const Value<int?>(LegacySettingDefaults.graColor),
+        graMode: const Value<int?>(3),
+        foreColor: const Value<int?>(LegacySettingDefaults.foreColor),
+        formColor: const Value<int?>(LegacySettingDefaults.formColor),
+        tabWarna1: const Value<int?>(LegacySettingDefaults.tabWarna1),
+        tabWarna2: const Value<int?>(LegacySettingDefaults.tabWarna2),
+        tabHuruf: const Value<int?>(LegacySettingDefaults.tabHuruf),
       ),
     );
   }

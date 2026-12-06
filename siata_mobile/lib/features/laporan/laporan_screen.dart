@@ -4,9 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/db/app_database.dart';
 import '../../core/format/dates.dart';
 import '../../core/prefs/print_settings.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/widgets/gradient_header.dart';
-import '../../core/widgets/lv_button.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/design_system.dart';
 import '../nasabah/nasabah_service.dart';
 import 'laporan_service.dart';
 import 'pdf/bank_bayar_reports_pdf.dart';
@@ -132,6 +131,7 @@ class _LaporanScreenState extends ConsumerState<LaporanScreen> {
   }
 
   Widget _dateField({
+    required SiataTokens tokens,
     required String label,
     required DateTime value,
     required VoidCallback onTap,
@@ -141,19 +141,16 @@ class _LaporanScreenState extends ConsumerState<LaporanScreen> {
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: label,
-          labelStyle: const TextStyle(color: Colors.black87),
           isDense: true,
-          filled: true,
-          fillColor: Colors.white,
-          suffixIcon: const Icon(
-            Icons.calendar_month,
-            color: Colors.black,
+          suffixIcon: Icon(
+            Icons.calendar_month_outlined,
+            color: tokens.primary,
             size: 18,
           ),
         ),
         child: Text(
           fmtTgl(value, _tglPattern),
-          style: const TextStyle(color: Colors.black, fontSize: 14),
+          style: SiataTypography.sm.copyWith(color: tokens.text),
         ),
       ),
     );
@@ -161,7 +158,7 @@ class _LaporanScreenState extends ConsumerState<LaporanScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = SiataColors.of(context);
+    final tokens = SiataTokens.of(context);
     final kelasRows = ref.watch(kelasListProvider).value ?? <KelasRow>[];
     final kelasItems = <String>[
       'Semua',
@@ -171,101 +168,85 @@ class _LaporanScreenState extends ConsumerState<LaporanScreen> {
         ? _selectedKelas
         : 'Semua';
 
-    return Scaffold(
-      appBar: AppBar(
-        foregroundColor: colors.foreColor,
-        flexibleSpace: const GradientHeader(height: double.infinity),
-        title: Text(widget.jenis.caption),
-      ),
+    return AppScaffold(
+      title: widget.jenis.caption,
+      subtitle: 'Operasional / Laporan',
+      maxBodyWidth: 480,
       body: SafeArea(
         top: false,
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Card(
-                color: colors.bgColor.withValues(alpha: 0.92),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      const Text(
-                        'Filter',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(SiataSpacing.s4),
+            child: SiataSectionCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    'Filter',
+                    style: SiataTypography.base.copyWith(
+                      color: tokens.text,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: SiataSpacing.s3),
+                  _dateField(
+                    tokens: tokens,
+                    label: 'Tanggal Awal',
+                    value: _startDate,
+                    onTap: () => _pickDate(isStart: true),
+                  ),
+                  const SizedBox(height: SiataSpacing.s3),
+                  _dateField(
+                    tokens: tokens,
+                    label: 'Tanggal Akhir',
+                    value: _endDate,
+                    onTap: () => _pickDate(isStart: false),
+                  ),
+                  if (widget.jenis == LaporanJenis.harian) ...<Widget>[
+                    const SizedBox(height: SiataSpacing.s3),
+                    DropdownButtonFormField<String>(
+                      initialValue: currentKelas,
+                      isExpanded: true,
+                      style: SiataTypography.sm.copyWith(color: tokens.text),
+                      decoration: const InputDecoration(
+                        labelText: 'Kelas',
+                        isDense: true,
                       ),
-                      const SizedBox(height: 12),
-                      _dateField(
-                        label: 'Tanggal Awal',
-                        value: _startDate,
-                        onTap: () => _pickDate(isStart: true),
-                      ),
-                      const SizedBox(height: 12),
-                      _dateField(
-                        label: 'Tanggal Akhir',
-                        value: _endDate,
-                        onTap: () => _pickDate(isStart: false),
-                      ),
-                      if (widget.jenis == LaporanJenis.harian) ...<Widget>[
-                        const SizedBox(height: 12),
-                        DropdownButtonFormField<String>(
-                          initialValue: currentKelas,
-                          isExpanded: true,
-                          dropdownColor: Colors.white,
-                          style: const TextStyle(
-                            color: Colors.black,
-                            fontSize: 14,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: 'Kelas',
-                            labelStyle: TextStyle(color: Colors.black87),
-                            isDense: true,
-                            filled: true,
-                            fillColor: Colors.white,
-                          ),
-                          items: <DropdownMenuItem<String>>[
-                            for (final k in kelasItems)
-                              DropdownMenuItem<String>(
-                                value: k,
-                                child: Text(k),
-                              ),
-                          ],
-                          onChanged: (String? val) {
-                            if (val != null) {
-                              setState(() => _selectedKelas = val);
-                            }
-                          },
-                        ),
+                      items: <DropdownMenuItem<String>>[
+                        for (final k in kelasItems)
+                          DropdownMenuItem<String>(value: k, child: Text(k)),
                       ],
-                      const SizedBox(height: 18),
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: LvButton(
-                              caption: _loading ? 'Memproses...' : 'Print',
-                              icon: Icons.print,
-                              onPressed: _loading ? null : _printReport,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: LvButton(
-                              caption: 'Close',
-                              icon: Icons.close,
-                              onPressed: () => Navigator.of(context).pop(),
-                            ),
-                          ),
-                        ],
+                      onChanged: (String? val) {
+                        if (val != null) {
+                          setState(() => _selectedKelas = val);
+                        }
+                      },
+                    ),
+                  ],
+                  const SizedBox(height: SiataSpacing.s5),
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: SiataButton(
+                          label: 'Close',
+                          variant: SiataButtonVariant.secondary,
+                          icon: Icons.close_rounded,
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                      ),
+                      const SizedBox(width: SiataSpacing.s3),
+                      Expanded(
+                        child: SiataButton(
+                          label: _loading ? 'Memproses...' : 'Print',
+                          icon: Icons.print_outlined,
+                          loading: _loading,
+                          onPressed: _loading ? null : _printReport,
+                        ),
                       ),
                     ],
                   ),
-                ),
+                ],
               ),
             ),
           ),

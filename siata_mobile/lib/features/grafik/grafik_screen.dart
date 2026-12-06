@@ -6,9 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/db/app_database.dart';
 import '../../core/format/money.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/widgets/gradient_header.dart';
-import '../../core/widgets/lv_button.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/design_system.dart';
 import '../nasabah/nasabah_service.dart';
 
 class GrafikScreen extends ConsumerStatefulWidget {
@@ -23,49 +22,53 @@ class _GrafikScreenState extends ConsumerState<GrafikScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = SiataColors.of(context);
-    final rawRows = ref.watch(nasabahListProvider).value ?? <NasabahRow>[];
-    final rows = List<NasabahRow>.of(rawRows)
-      ..sort((NasabahRow a, NasabahRow b) => a.nomor.compareTo(b.nomor));
+    final tokens = SiataTokens.of(context);
+    final rows = ref.watch(nasabahListProvider).value ?? <NasabahRow>[];
 
-    return Scaffold(
-      appBar: AppBar(
-        foregroundColor: colors.foreColor,
-        flexibleSpace: const GradientHeader(height: double.infinity),
-        title: const Text('Grafik Saldo Nasabah'),
-      ),
+    return AppScaffold(
+      title: 'Grafik Saldo Nasabah',
+      subtitle: 'Operasional / Balance',
       body: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(SiataSpacing.s4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Align(
-                alignment: Alignment.centerLeft,
-                child: SizedBox(
-                  width: 200,
-                  child: LvButton(
-                    caption: _showNames ? 'Sembunyikan Nama' : 'Tampilkan Nama',
-                    height: 38,
+              Wrap(
+                spacing: SiataSpacing.s3,
+                runSpacing: SiataSpacing.s2,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  Text(
+                    'Saldo per nasabah · Rupiah',
+                    style: SiataTypography.xs.copyWith(
+                      color: tokens.textMuted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  SiataButton(
+                    label: _showNames ? 'Sembunyikan Nama' : 'Tampilkan Nama',
+                    variant: SiataButtonVariant.secondary,
+                    icon: _showNames
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    minHeight: SiataSizes.compactButtonHeight,
                     onPressed: () => setState(() => _showNames = !_showNames),
                   ),
-                ),
+                ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: SiataSpacing.s3),
               Expanded(
                 child: rows.isEmpty
-                    ? Center(
-                        child: Text(
-                          'Belum ada data nasabah',
-                          style: TextStyle(color: colors.foreColor),
+                    ? const Center(
+                        child: SiataStateView(
+                          kind: SiataEmptyKind.empty,
+                          title: 'Belum ada data nasabah',
                         ),
                       )
-                    : _SaldoBarChart(
-                        rows: rows,
-                        showNames: _showNames,
-                        colors: colors,
-                      ),
+                    : _SaldoBarChart(rows: rows, showNames: _showNames),
               ),
             ],
           ),
@@ -76,24 +79,19 @@ class _GrafikScreenState extends ConsumerState<GrafikScreen> {
 }
 
 class _SaldoBarChart extends StatelessWidget {
-  const _SaldoBarChart({
-    required this.rows,
-    required this.showNames,
-    required this.colors,
-  });
+  const _SaldoBarChart({required this.rows, required this.showNames});
 
   final List<NasabahRow> rows;
   final bool showNames;
-  final SiataColors colors;
 
   @override
   Widget build(BuildContext context) {
+    final tokens = SiataTokens.of(context);
     final maxSaldo = rows.fold<int>(
       0,
       (int maxVal, NasabahRow r) => r.saldo > maxVal ? r.saldo : maxVal,
     );
     final maxY = maxSaldo <= 0 ? 1000.0 : (maxSaldo * 1.15);
-    final barColor = Theme.of(context).colorScheme.primary;
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints box) {
@@ -102,28 +100,35 @@ class _SaldoBarChart extends StatelessWidget {
             ? math.max(box.maxWidth, rows.length * perBar)
             : math.max(box.maxWidth, rows.length * (showNames ? 72.0 : 36.0));
 
-        return Container(
-          padding: const EdgeInsets.fromLTRB(8, 16, 12, 8),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(8),
+        return SiataSectionCard(
+          padding: const EdgeInsets.fromLTRB(
+            SiataSpacing.s2,
+            SiataSpacing.s4,
+            SiataSpacing.s3,
+            SiataSpacing.s2,
           ),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: SizedBox(
-              width: math.max(100.0, chartWidth - 20),
-              height: box.maxHeight - 24,
+              width: math.max(100.0, chartWidth - 24),
+              height: math.max(180.0, box.maxHeight - 28),
               child: BarChart(
                 BarChartData(
                   maxY: maxY,
                   minY: 0,
                   alignment: BarChartAlignment.spaceAround,
-                  gridData: const FlGridData(show: true),
+                  gridData: FlGridData(
+                    show: true,
+                    getDrawingHorizontalLine: (_) =>
+                        FlLine(color: tokens.border, strokeWidth: 1),
+                    getDrawingVerticalLine: (_) =>
+                        FlLine(color: tokens.border, strokeWidth: 1),
+                  ),
                   borderData: FlBorderData(
                     show: true,
-                    border: const Border(
-                      left: BorderSide(color: Colors.black54),
-                      bottom: BorderSide(color: Colors.black54),
+                    border: Border(
+                      left: BorderSide(color: tokens.border),
+                      bottom: BorderSide(color: tokens.border),
                     ),
                   ),
                   barTouchData: BarTouchData(
@@ -166,9 +171,10 @@ class _SaldoBarChart extends StatelessWidget {
                             meta: meta,
                             child: Text(
                               fmtRp(value.round()),
-                              style: const TextStyle(
-                                color: Colors.black87,
+                              style: SiataTypography.xs.copyWith(
                                 fontSize: 10,
+                                color: tokens.textMuted,
+                                fontFeatures: SiataTypography.tabularFeatures,
                               ),
                             ),
                           );
@@ -198,9 +204,9 @@ class _SaldoBarChart extends StatelessWidget {
                                 textAlign: TextAlign.center,
                                 maxLines: showNames ? 2 : 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.black,
+                                style: SiataTypography.xs.copyWith(
                                   fontSize: 10,
+                                  color: tokens.text,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -218,7 +224,7 @@ class _SaldoBarChart extends StatelessWidget {
                           BarChartRodData(
                             toY: rows[i].saldo.toDouble(),
                             width: showNames ? 24 : 18,
-                            color: barColor,
+                            color: tokens.primary,
                             borderRadius: const BorderRadius.vertical(
                               top: Radius.circular(3),
                             ),

@@ -32,7 +32,7 @@ class GradientHeader extends StatelessWidget {
               : Text(
                   title!,
                   style: TextStyle(
-                    color: colors.foreColor,
+                    color: colors.onPrimary,
                     fontWeight: FontWeight.bold,
                     fontSize: 14,
                   ),

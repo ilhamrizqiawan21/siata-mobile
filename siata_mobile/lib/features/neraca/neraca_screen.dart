@@ -2,129 +2,139 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format/money.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/widgets/gradient_header.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/design_system.dart';
 import 'neraca_service.dart';
 
-class NeracaScreen extends ConsumerStatefulWidget {
+/// Static Garuda Neraca Keuangan view displaying `AMAN`, `DEFISIT`, or
+/// `SURPLUS` status cleanly without flashing/blinking animations.
+class NeracaScreen extends ConsumerWidget {
   const NeracaScreen({super.key});
 
   @override
-  ConsumerState<NeracaScreen> createState() => _NeracaScreenState();
-}
-
-class _NeracaScreenState extends ConsumerState<NeracaScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _blink = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 500),
-  );
-
-  @override
-  void dispose() {
-    _blink.dispose();
-    super.dispose();
-  }
-
-  void _syncBlink(NeracaStatus status) {
-    if (status == NeracaStatus.defisit) {
-      if (!_blink.isAnimating) {
-        _blink.repeat(reverse: true);
-      }
-    } else if (_blink.isAnimating) {
-      _blink.stop();
-      _blink.value = 0;
-    }
-  }
-
-  Color _statusColor(NeracaStatus status) {
-    switch (status) {
-      case NeracaStatus.aman:
-        return Colors.green.shade700;
-      case NeracaStatus.defisit:
-        return const Color(0xFFB71C1C);
-      case NeracaStatus.surplus:
-        return Colors.blue.shade700;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = SiataColors.of(context);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tokens = SiataTokens.of(context);
     final data = ref.watch(neracaDataProvider);
-    _syncBlink(data.status);
 
-    final statusColor = _statusColor(data.status);
-
-    return Scaffold(
-      appBar: AppBar(
-        foregroundColor: colors.foreColor,
-        flexibleSpace: const GradientHeader(height: double.infinity),
-        title: const Text('Neraca Keuangan'),
+    final (
+      SiataStatusTone tone,
+      Color bannerBg,
+      Color bannerFg,
+      IconData icon,
+    ) = switch (data.status) {
+      NeracaStatus.aman => (
+        SiataStatusTone.success,
+        tokens.successSoft,
+        tokens.success,
+        Icons.verified_outlined,
       ),
+      NeracaStatus.defisit => (
+        SiataStatusTone.danger,
+        tokens.dangerSoft,
+        tokens.danger,
+        Icons.warning_amber_rounded,
+      ),
+      NeracaStatus.surplus => (
+        SiataStatusTone.info,
+        tokens.infoSoft,
+        tokens.info,
+        Icons.trending_up_rounded,
+      ),
+    };
+
+    return AppScaffold(
+      title: 'Neraca Keuangan',
+      subtitle: 'Operasional / Balance',
+      maxBodyWidth: 680,
       body: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(SiataSpacing.s4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              AnimatedBuilder(
-                animation: _blink,
-                builder: (BuildContext _, Widget? child) {
-                  final isDefisit = data.status == NeracaStatus.defisit;
-                  final flashOn = isDefisit && _blink.value >= 0.5;
-                  final bg = flashOn
-                      ? const Color(0xFFFFCDD2)
-                      : const Color(0xFFE8E8FF);
-                  final borderColor = flashOn
-                      ? const Color(0xFFFF1744)
-                      : statusColor;
-                  return Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 14,
-                    ),
-                    decoration: BoxDecoration(
-                      color: bg,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: borderColor, width: 2.5),
-                    ),
-                    alignment: Alignment.center,
-                    child: child,
-                  );
-                },
-                child: Text(
-                  data.statusText,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: statusColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 18,
+              Container(
+                padding: const EdgeInsets.all(SiataSpacing.s4),
+                decoration: BoxDecoration(
+                  color: bannerBg,
+                  borderRadius: BorderRadius.circular(SiataRadius.card),
+                  border: Border.all(
+                    color: bannerFg.withValues(alpha: 0.45),
+                    width: 1.5,
                   ),
                 ),
+                child: Column(
+                  children: <Widget>[
+                    SiataStatusChip(
+                      label: switch (data.status) {
+                        NeracaStatus.aman => 'Aman',
+                        NeracaStatus.defisit => 'Defisit',
+                        NeracaStatus.surplus => 'Surplus',
+                      },
+                      tone: tone,
+                      icon: icon,
+                    ),
+                    const SizedBox(height: SiataSpacing.s2),
+                    Text(
+                      data.statusText,
+                      textAlign: TextAlign.center,
+                      style: SiataTypography.xl.copyWith(color: bannerFg),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 12),
-              _groupCard(
-                title: 'Saldo',
-                children: <Widget>[
-                  _valueRow('Tabungan', data.tabungan),
-                  const SizedBox(height: 10),
-                  _valueRow('Bank', data.bank),
-                  const Divider(height: 20, color: Colors.black38),
-                  _valueRow('Selisih', data.selisih),
-                ],
+              const SizedBox(height: SiataSpacing.s4),
+              SiataSectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Text(
+                      'Saldo',
+                      style: SiataTypography.base.copyWith(
+                        color: tokens.text,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: SiataSpacing.s3),
+                    _valueRow(tokens, 'Tabungan', data.tabungan),
+                    const SizedBox(height: SiataSpacing.s2),
+                    _valueRow(tokens, 'Bank', data.bank),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: SiataSpacing.s3),
+                      child: Divider(),
+                    ),
+                    _valueRow(tokens, 'Selisih', data.selisih, emphasize: true),
+                  ],
+                ),
               ),
-              const SizedBox(height: 12),
-              _groupCard(
-                title: 'Pinjaman',
-                children: <Widget>[
-                  _valueRow('Total', data.totalPinjam),
-                  const SizedBox(height: 10),
-                  _valueRow('Terbayar', data.terbayar),
-                  const Divider(height: 20, color: Colors.black38),
-                  _valueRow('Tunggakan', data.tunggakan),
-                ],
+              const SizedBox(height: SiataSpacing.s4),
+              SiataSectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Text(
+                      'Pinjaman',
+                      style: SiataTypography.base.copyWith(
+                        color: tokens.text,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: SiataSpacing.s3),
+                    _valueRow(tokens, 'Total', data.totalPinjam),
+                    const SizedBox(height: SiataSpacing.s2),
+                    _valueRow(tokens, 'Terbayar', data.terbayar),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: SiataSpacing.s3),
+                      child: Divider(),
+                    ),
+                    _valueRow(
+                      tokens,
+                      'Tunggakan',
+                      data.tunggakan,
+                      emphasize: true,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -133,63 +143,41 @@ class _NeracaScreenState extends ConsumerState<NeracaScreen>
     );
   }
 
-  Widget _groupCard({required String title, required List<Widget> children}) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFC0C0FF),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: Colors.black26),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Text(
-            title,
-            style: const TextStyle(
-              color: Colors.black,
-              fontWeight: FontWeight.bold,
-              fontSize: 15,
-            ),
-          ),
-          const SizedBox(height: 10),
-          ...children,
-        ],
-      ),
-    );
-  }
-
-  Widget _valueRow(String label, int amount) {
+  Widget _valueRow(
+    SiataTokens tokens,
+    String label,
+    int value, {
+    bool emphasize = false,
+  }) {
+    final text = value < 0 ? '-${fmtRp(value.abs())}' : fmtRp(value);
     return Row(
       children: <Widget>[
-        SizedBox(
-          width: 110,
+        Expanded(
           child: Text(
             label,
-            style: const TextStyle(
-              color: Colors.black,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
+            style: SiataTypography.sm.copyWith(
+              color: emphasize ? tokens.text : tokens.textMuted,
+              fontWeight: emphasize ? FontWeight.w700 : FontWeight.w500,
             ),
           ),
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border.all(color: Colors.black38),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            alignment: Alignment.centerRight,
-            child: Text(
-              fmtRp(amount),
-              style: const TextStyle(
-                color: Colors.black,
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
-              ),
+        const SizedBox(width: SiataSpacing.s3),
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: SiataSpacing.s3,
+            vertical: SiataSpacing.s2,
+          ),
+          decoration: BoxDecoration(
+            color: tokens.cardSubtle,
+            borderRadius: BorderRadius.circular(SiataRadius.control),
+            border: Border.all(color: tokens.border),
+          ),
+          child: Text(
+            text,
+            style: SiataTypography.base.copyWith(
+              color: emphasize ? tokens.primary : tokens.text,
+              fontWeight: FontWeight.w700,
+              fontFeatures: SiataTypography.tabularFeatures,
             ),
           ),
         ),

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,9 +11,8 @@ import '../../core/prefs/print_settings.dart';
 import '../../core/result.dart';
 import '../../core/session.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/data_table_view.dart';
-import '../../core/widgets/gradient_header.dart';
-import '../../core/widgets/lv_button.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/design_system.dart';
 import '../../core/widgets/money_field.dart';
 import '../../core/widgets/number_field.dart';
 import '../../core/widgets/siata_dialogs.dart';
@@ -60,6 +58,9 @@ class _TransaksiScreenState extends ConsumerState<TransaksiScreen> {
   int? _lastSavedSaldo;
   bool _koreksiHintShown = false;
 
+  /// On tablet (`>=840`), left column switches between Form (`0`) & Riwayat (`1`).
+  int _tabletLeftTab = 0;
+
   int? _activeNomor;
   String _lastNomorText = '';
   String _lastJumlahText = '';
@@ -67,8 +68,6 @@ class _TransaksiScreenState extends ConsumerState<TransaksiScreen> {
   String _tglPattern = PrintSettings.defaultTgl;
   String _filterField = _filterOptions.first;
   String _searchQuery = '';
-  DateTime _now = DateTime.now();
-  Timer? _clockTimer;
 
   static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -79,21 +78,17 @@ class _TransaksiScreenState extends ConsumerState<TransaksiScreen> {
     _jumlahController.addListener(_onInputEdited);
     _jumlahFocus.addListener(_onJumlahFocusChanged);
     _cariController.addListener(_onSearchChanged);
-    _clockTimer = Timer.periodic(const Duration(seconds: 1), (Timer _) {
-      if (mounted) setState(() => _now = DateTime.now());
-    });
     PrintSettings.load().then((PrintSettings s) {
       if (mounted) setState(() => _tglPattern = s.tgl);
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _nomorFocus.requestFocus();
-    });
+    // NOTE (Group G fix): Do NOT auto-request focus on _nomorFocus in initState()
+    // or rebuild every second via a root clock timer; both cause Android IME to
+    // lose mServedView when TransaksiScreen mounts offstage or during rebuilds.
     _refreshNextUrut();
   }
 
   @override
   void dispose() {
-    _clockTimer?.cancel();
     _nomorController.removeListener(_onNomorChanged);
     _jumlahController.removeListener(_onInputEdited);
     _jumlahFocus.removeListener(_onJumlahFocusChanged);
@@ -236,12 +231,14 @@ class _TransaksiScreenState extends ConsumerState<TransaksiScreen> {
       if (!mounted) return;
       switch (result) {
         case Err<int>(:final judul, :final pesan):
+          setState(() => _saving = false);
           await showError(context, judul, pesan);
         case Ok<int>(:final value):
           setState(() {
             _lastSavedSaldo = value;
             _showingSaldoAkhir = true;
             _saveEnabled = false;
+            _saving = false;
           });
           await _refreshNextUrut();
           if (!mounted) return;
@@ -297,8 +294,123 @@ class _TransaksiScreenState extends ConsumerState<TransaksiScreen> {
     await _refreshNextUrut();
   }
 
+  Future<void> _showDetailModal({
+    required TransaksiRow trx,
+    required String nama,
+    String kelas = '',
+  }) async {
+    final kode = KodeTrx.fromCode(trx.trx);
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext ctx) {
+        final tokens = SiataTokens.of(ctx);
+        return AlertDialog(
+          title: Text(
+            'Detail Transaksi',
+            style: SiataTypography.lg.copyWith(color: tokens.text),
+          ),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  SiataStatusChip(
+                    label: 'Nomor ${trx.urut}',
+                    tone: SiataStatusTone.info,
+                  ),
+                  const SizedBox(height: SiataSpacing.s3),
+                  Text(
+                    nama.isEmpty ? 'Nasabah #${trx.nomor}' : nama,
+                    style: SiataTypography.base.copyWith(
+                      color: tokens.text,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (kelas.isNotEmpty)
+                    Text(
+                      '${trx.nomor} · $kelas',
+                      style: SiataTypography.xs.copyWith(
+                        color: tokens.textMuted,
+                      ),
+                    ),
+                  const SizedBox(height: SiataSpacing.s3),
+                  const Divider(),
+                  const SizedBox(height: SiataSpacing.s2),
+                  _detailRow(
+                    tokens,
+                    'Tanggal',
+                    fmtTgl(fromIsoDate(trx.tanggal), _tglPattern),
+                  ),
+                  _detailRow(
+                    tokens,
+                    'TRX',
+                    '${trx.trx} · ${kode?.label ?? trx.trx}',
+                  ),
+                  _detailRow(tokens, 'Setor', 'Rp ${fmtRp(trx.setor)}'),
+                  _detailRow(tokens, 'Ambil', 'Rp ${fmtRp(trx.ambil)}'),
+                  _detailRow(tokens, 'Saldo', 'Rp ${fmtRp(trx.saldo)}'),
+                  _detailRow(tokens, 'Teller', trx.teller),
+                ],
+              ),
+            ),
+          ),
+          actions: <Widget>[
+            SiataButton(
+              label: 'Print Struk',
+              variant: SiataButtonVariant.secondary,
+              minHeight: SiataSizes.compactButtonHeight,
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                context.push('/cetak/struk?nomor=${trx.nomor}');
+              },
+            ),
+            SiataButton(
+              label: 'Cetak Buku',
+              minHeight: SiataSizes.compactButtonHeight,
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                context.push('/cetak/buku?nomor=${trx.nomor}');
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _detailRow(SiataTokens tokens, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: <Widget>[
+          SizedBox(
+            width: 84,
+            child: Text(
+              label,
+              style: SiataTypography.xs.copyWith(color: tokens.textMuted),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: SiataTypography.sm.copyWith(
+                color: tokens.text,
+                fontWeight: FontWeight.w600,
+                fontFeatures: SiataTypography.tabularFeatures,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final tokens = SiataTokens.of(context);
     final colors = SiataColors.of(context);
     final animasi = ref.watch(settingRowProvider).value?.animasi ?? 3;
     final teller = ref.watch(sessionProvider).teller ?? '';
@@ -340,33 +452,124 @@ class _TransaksiScreenState extends ConsumerState<TransaksiScreen> {
       (int sum, NasabahRow r) => sum + r.saldo,
     );
 
-    final isTablet = MediaQuery.sizeOf(context).width >= 600;
+    final isTablet = SiataBreakpoints.isExpanded(
+      MediaQuery.sizeOf(context).width,
+    );
+    final nomor = _activeNomor;
 
-    final leftPanel = _buildLeftPanel(
+    final toolbarActions = <Widget>[
+      _toolbarAction(
+        Icons.palette,
+        'Setting Tampilan',
+        () => showTampilanPanel(context),
+      ),
+      _toolbarAction(
+        Icons.print_outlined,
+        'Cetak Buku',
+        () =>
+            context.push('/cetak/buku${nomor != null ? '?nomor=$nomor' : ''}'),
+      ),
+      PopupMenuButton<String>(
+        tooltip: 'Perangkat transaksi',
+        icon: const Icon(Icons.more_vert_rounded, size: 20),
+        onSelected: (String value) {
+          switch (value) {
+            case 'struk':
+              context.push(
+                '/cetak/struk${nomor != null ? '?nomor=$nomor' : ''}',
+              );
+            case 'bank':
+              context.push('/bank');
+            case 'nasabah':
+              context.push('/nasabah');
+            case 'setting-print':
+              context.push('/setting-print');
+            case 'refresh':
+              _refresh();
+          }
+        },
+        itemBuilder: (BuildContext _) => const <PopupMenuEntry<String>>[
+          PopupMenuItem<String>(value: 'struk', child: Text('Cetak Struk')),
+          PopupMenuItem<String>(value: 'bank', child: Text('Setor Bank')),
+          PopupMenuItem<String>(value: 'nasabah', child: Text('Data Nasabah')),
+          PopupMenuItem<String>(
+            value: 'setting-print',
+            child: Text('Setting Print'),
+          ),
+          PopupMenuItem<String>(value: 'refresh', child: Text('Refresh')),
+        ],
+      ),
+    ];
+
+    final formTab = _buildFormPanel(
       context: context,
+      tokens: tokens,
       colors: colors,
       animasi: animasi,
       teller: teller,
       allNasabah: allNasabah,
       nasabah: activeNasabah,
-      riwayat: riwayatNasabah,
       grandTransaksi: grandTransaksi,
       totalTabungan: totalTabungan,
-      isTablet: isTablet,
     );
 
-    final rightPanel = _buildRightPanel(colors: colors, rows: filteredDaily);
+    final riwayatTab = _buildRiwayatPanel(
+      tokens: tokens,
+      nasabah: activeNasabah,
+      riwayat: riwayatNasabah,
+    );
+
+    final harianTab = _buildDailyPanel(
+      tokens: tokens,
+      rows: filteredDaily,
+      grandTransaksi: grandTransaksi,
+      totalTabungan: totalTabungan,
+      teller: teller,
+    );
 
     if (isTablet) {
-      return Scaffold(
-        appBar: _buildAppBar(colors),
+      return AppScaffold(
+        title: 'Transaksi Tabungan',
+        subtitle: 'Operasional / Tablet',
+        actions: toolbarActions,
         body: SafeArea(
           top: false,
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Expanded(flex: 7365, child: leftPanel),
-              const VerticalDivider(width: 1),
-              Expanded(flex: 7575, child: rightPanel),
+              Expanded(
+                flex: 5,
+                child: Column(
+                  children: <Widget>[
+                    Container(
+                      color: tokens.card,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: SiataSpacing.s3,
+                        vertical: SiataSpacing.s2,
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          _SegmentedChipButton(
+                            label: 'Transaksi',
+                            selected: _tabletLeftTab == 0,
+                            onTap: () => setState(() => _tabletLeftTab = 0),
+                          ),
+                          const SizedBox(width: SiataSpacing.s2),
+                          _SegmentedChipButton(
+                            label: 'Riwayat',
+                            selected: _tabletLeftTab == 1,
+                            onTap: () => setState(() => _tabletLeftTab = 1),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Divider(height: 1, thickness: 1, color: tokens.border),
+                    Expanded(child: _tabletLeftTab == 0 ? formTab : riwayatTab),
+                  ],
+                ),
+              ),
+              VerticalDivider(width: 1, thickness: 1, color: tokens.border),
+              Expanded(flex: 6, child: harianTab),
             ],
           ),
         ),
@@ -374,80 +577,62 @@ class _TransaksiScreenState extends ConsumerState<TransaksiScreen> {
     }
 
     return DefaultTabController(
-      length: 2,
+      length: 3,
       child: Scaffold(
-        appBar: _buildAppBar(
-          colors,
+        backgroundColor: tokens.bg,
+        appBar: AppBar(
+          backgroundColor: tokens.card,
+          foregroundColor: tokens.text,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'Transaksi Tabungan',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: SiataTypography.xl.copyWith(color: tokens.text),
+              ),
+              Text(
+                'Operasional / Tabungan',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: SiataTypography.xs.copyWith(color: tokens.textMuted),
+              ),
+            ],
+          ),
+          actions: toolbarActions,
           bottom: TabBar(
-            labelColor: colors.foreColor,
-            unselectedLabelColor: colors.foreColor.withValues(alpha: 0.7),
-            indicatorColor: colors.foreColor,
+            labelColor: tokens.primary,
+            unselectedLabelColor: tokens.textMuted,
+            indicatorColor: tokens.primary,
+            dividerColor: tokens.border,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 6),
             tabs: const <Widget>[
-              Tab(text: 'Transaksi'),
-              Tab(text: 'Transaksi Harian'),
+              Tab(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Transaksi'),
+                ),
+              ),
+              Tab(
+                child: FittedBox(fit: BoxFit.scaleDown, child: Text('Riwayat')),
+              ),
+              Tab(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('Transaksi Harian'),
+                ),
+              ),
             ],
           ),
         ),
         body: SafeArea(
           top: false,
-          child: TabBarView(children: <Widget>[leftPanel, rightPanel]),
+          child: TabBarView(children: <Widget>[formTab, riwayatTab, harianTab]),
         ),
       ),
-    );
-  }
-
-  PreferredSizeWidget _buildAppBar(
-    SiataColors colors, {
-    PreferredSizeWidget? bottom,
-  }) {
-    final nomor = _activeNomor;
-    return AppBar(
-      foregroundColor: colors.foreColor,
-      flexibleSpace: const GradientHeader(height: double.infinity),
-      titleSpacing: 0,
-      title: const Text(
-        'Tabungan',
-        style: TextStyle(fontSize: 18),
-        overflow: TextOverflow.ellipsis,
-      ),
-      bottom: bottom,
-      actions: <Widget>[
-        _toolbarAction(
-          Icons.print,
-          'Cetak Buku',
-          () => context.push(
-            '/cetak/buku${nomor != null ? '?nomor=$nomor' : ''}',
-          ),
-        ),
-        _toolbarAction(
-          Icons.receipt_long,
-          'Cetak Struk',
-          () => context.push(
-            '/cetak/struk${nomor != null ? '?nomor=$nomor' : ''}',
-          ),
-        ),
-        _toolbarAction(
-          Icons.account_balance,
-          'Setor Bank',
-          () => context.push('/bank'),
-        ),
-        _toolbarAction(
-          Icons.people,
-          'Data Nasabah',
-          () => context.push('/nasabah'),
-        ),
-        _toolbarAction(
-          Icons.palette,
-          'Setting Tampilan',
-          () => showTampilanPanel(context),
-        ),
-        _toolbarAction(
-          Icons.settings,
-          'Setting Print',
-          () => context.push('/setting-print'),
-        ),
-        _toolbarAction(Icons.refresh, 'Refresh', _refresh),
-      ],
     );
   }
 
@@ -462,394 +647,494 @@ class _TransaksiScreenState extends ConsumerState<TransaksiScreen> {
     );
   }
 
-  Widget _buildLeftPanel({
+  Widget _buildFormPanel({
     required BuildContext context,
+    required SiataTokens tokens,
     required SiataColors colors,
     required int animasi,
     required String teller,
     required List<NasabahRow> allNasabah,
     required NasabahRow? nasabah,
-    required List<TransaksiRow> riwayat,
     required int grandTransaksi,
     required int totalTabungan,
-    required bool isTablet,
   }) {
     final displaySaldo = _showingSaldoAkhir
         ? (_lastSavedSaldo ?? 0)
         : (nasabah?.saldo ?? 0);
     final displayTitle = _showingSaldoAkhir ? 'SALDO AKHIR' : 'SALDO AWAL';
 
-    final topSection = Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          // 1. Date + URUT + Teller strip
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: InkWell(
-                  onDoubleTap: _pickDate,
-                  child: Row(
-                    children: <Widget>[
-                      IconButton(
-                        icon: const Icon(Icons.calendar_month, size: 20),
-                        tooltip: 'Klik 2x untuk ubah tanggal',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: _pickDate,
-                      ),
-                      Expanded(
-                        child: Text(
-                          fmtTglPanjang(_tanggal),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: colors.foreColor,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              InkWell(
-                onTap: _gantiTeller,
-                child: Tooltip(
-                  message: 'Klik untuk mengganti nama kasir',
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    color: const Color(0xFF404040),
-                    child: Text(
-                      teller.isEmpty ? 'Teller' : teller,
-                      style: const TextStyle(
-                        color: Color(0xFF00FF00),
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+    final nomorInputEmpty =
+        _activeNomor == null && _nomorController.text.trim().isEmpty;
+    final nomorNotFound = !nomorInputEmpty && nasabah == null;
+
+    return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.fromLTRB(
+        SiataSpacing.s4,
+        SiataSpacing.s3,
+        SiataSpacing.s4,
+        SiataSpacing.s8,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: SiataBreakpoints.formMaxWidth,
           ),
-          const SizedBox(height: 6),
-          // 2. Display Card + Animated Customer Name
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                GradientHeader(
-                  height: 32,
-                  alignment: Alignment.center,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: <Widget>[
-                      Text(
-                        _kode.label,
-                        style: TextStyle(
-                          color: colors.foreColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                        ),
-                      ),
-                      Text(
-                        _nextUrut,
-                        style: const TextStyle(
-                          color: Color(0xFF00FF00),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              // Meta strip: Tanggal + No. transaksi + Teller
+              SiataSectionCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: SiataSpacing.s3,
+                  vertical: SiataSpacing.s2,
                 ),
-                Container(
-                  color: const Color(0xFF404040),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: <Widget>[
-                      Text(
-                        displayTitle,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
+                child: Wrap(
+                  spacing: SiataSpacing.s2,
+                  runSpacing: SiataSpacing.s2,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    InkWell(
+                      onTap: _pickDate,
+                      onDoubleTap: _pickDate,
+                      borderRadius: BorderRadius.circular(SiataRadius.control),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            Icon(
+                              Icons.calendar_month_outlined,
+                              size: 16,
+                              color: tokens.primary,
+                            ),
+                            const SizedBox(width: SiataSpacing.s1),
+                            Flexible(
+                              child: Text(
+                                fmtTglPanjang(_tanggal),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: SiataTypography.xs.copyWith(
+                                  color: tokens.text,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
+                    ),
+                    Wrap(
+                      spacing: SiataSpacing.s2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: <Widget>[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: SiataSpacing.s2,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: tokens.cardSubtle,
+                            borderRadius: BorderRadius.circular(
+                              SiataRadius.control,
+                            ),
+                          ),
                           child: Text(
-                            fmtRp(displaySaldo),
-                            style: const TextStyle(
-                              color: Color(0xFF30DAF8),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 24,
+                            _nextUrut,
+                            style: SiataTypography.xs.copyWith(
+                              color: tokens.textMuted,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: SiataTypography.tabularFeatures,
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                _AnimatedNasabahBanner(
-                  text: nasabah == null
-                      ? 'Silahkan Ketik Nomor Nasabah'
-                      : '${nasabah.nama}${nasabah.kelas.isEmpty ? '' : ' (${nasabah.kelas})'}',
-                  animasi: animasi,
-                  colors: colors,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          // 3. Kode Segmented Control
-          Row(
-            children: <Widget>[
-              for (final k in <KodeTrx>[
-                KodeTrx.setoran,
-                KodeTrx.penarikan,
-                KodeTrx.koreksi,
-              ]) ...<Widget>[
-                Expanded(
-                  child: _KodeSegment(
-                    label: k.label,
-                    selected: _kode == k,
-                    onTap: () => _selectKode(k),
-                  ),
-                ),
-                if (k != KodeTrx.koreksi) const SizedBox(width: 4),
-              ],
-            ],
-          ),
-          const SizedBox(height: 8),
-          // 4. Nomor & MoneyField
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                flex: 2,
-                child: NumberField(
-                  controller: _nomorController,
-                  focusNode: _nomorFocus,
-                  textInputAction: TextInputAction.next,
-                  onSubmitted: (String _) => _onNomorSubmitted(allNasabah),
-                  decoration: const InputDecoration(
-                    labelText: 'NOMOR',
-                    isDense: true,
-                    filled: true,
-                    fillColor: Colors.white,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 3,
-                child: MoneyField(
-                  controller: _jumlahController,
-                  focusNode: _jumlahFocus,
-                  allowNegative: _kode == KodeTrx.koreksi,
-                  labelText: _kode == KodeTrx.penarikan
-                      ? 'AMBIL Rp'
-                      : 'SETOR Rp',
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (String _) => _simpan(nasabah),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          // 5. Print ke Buku & Simpan
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Tooltip(
-                  message: 'Cetak transaksi ke buku',
-                  child: InkWell(
-                    onTap: () => setState(() => _printKeBuku = !_printKeBuku),
-                    child: Row(
-                      children: <Widget>[
-                        Checkbox(
-                          value: _printKeBuku,
-                          onChanged: (bool? v) =>
-                              setState(() => _printKeBuku = v ?? false),
-                        ),
-                        Expanded(
-                          child: Text(
-                            'Print ke Buku',
-                            style: TextStyle(
-                              color: colors.foreColor,
-                              fontSize: 13,
+                        InkWell(
+                          onTap: _gantiTeller,
+                          borderRadius: BorderRadius.circular(
+                            SiataRadius.control,
+                          ),
+                          child: Tooltip(
+                            message: 'Klik untuk mengganti nama kasir',
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: SiataSpacing.s2,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: tokens.primarySoft,
+                                borderRadius: BorderRadius.circular(
+                                  SiataRadius.control,
+                                ),
+                              ),
+                              child: Text(
+                                teller.isEmpty ? 'Teller' : teller,
+                                style: SiataTypography.xs.copyWith(
+                                  color: tokens.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ],
                     ),
-                  ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 130,
-                child: LvButton(
-                  caption: 'Simpan',
-                  icon: Icons.save,
-                  tooltip: 'Simpan',
-                  height: 40,
-                  onPressed: _saveEnabled && !_saving
-                      ? () => _simpan(nasabah)
-                      : null,
+              const SizedBox(height: SiataSpacing.s3),
+              // Customer display + KPI balance card
+              SiataSectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            displayTitle,
+                            style: SiataTypography.xs.copyWith(
+                              color: tokens.textMuted,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: SiataSpacing.s2),
+                        SiataStatusChip(
+                          label: _kode.label,
+                          tone: _kode == KodeTrx.penarikan
+                              ? SiataStatusTone.warning
+                              : _kode == KodeTrx.koreksi
+                              ? SiataStatusTone.info
+                              : SiataStatusTone.success,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: SiataSpacing.s1),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        fmtRp(displaySaldo),
+                        style: SiataTypography.kpi.copyWith(color: tokens.text),
+                      ),
+                    ),
+                    const SizedBox(height: SiataSpacing.s2),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(SiataRadius.control),
+                      child: _AnimatedNasabahBanner(
+                        text: nomorNotFound
+                            ? 'Data tidak ditemukan!'
+                            : nasabah == null
+                            ? 'Silahkan Ketik Nomor Nasabah'
+                            : '${nasabah.nama}${nasabah.kelas.isEmpty ? '' : ' (${nasabah.kelas})'}',
+                        animasi: animasi,
+                        colors: colors,
+                      ),
+                    ),
+                    if (nasabah != null &&
+                        nasabah.alamat.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: SiataSpacing.s1),
+                      Text(
+                        nasabah.alamat,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: SiataTypography.xs.copyWith(
+                          color: tokens.textMuted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: SiataSpacing.s3),
+              // Kode Segmented Control
+              Row(
+                children: <Widget>[
+                  for (final k in <KodeTrx>[
+                    KodeTrx.setoran,
+                    KodeTrx.penarikan,
+                    KodeTrx.koreksi,
+                  ]) ...<Widget>[
+                    Expanded(
+                      child: _KodeSegment(
+                        label: k.label,
+                        selected: _kode == k,
+                        onTap: () => _selectKode(k),
+                      ),
+                    ),
+                    if (k != KodeTrx.koreksi)
+                      const SizedBox(width: SiataSpacing.s2),
+                  ],
+                ],
+              ),
+              const SizedBox(height: SiataSpacing.s3),
+              // Input card: NOMOR + MoneyField + Print ke Buku + Simpan
+              SiataSectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Expanded(
+                          flex: 2,
+                          child: NumberField(
+                            key: const ValueKey<String>('transaksi-nomor'),
+                            controller: _nomorController,
+                            focusNode: _nomorFocus,
+                            textInputAction: TextInputAction.next,
+                            onSubmitted: (String _) =>
+                                _onNomorSubmitted(allNasabah),
+                            decoration: const InputDecoration(
+                              labelText: 'NOMOR',
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: SiataSpacing.s2),
+                        Expanded(
+                          flex: 3,
+                          child: MoneyField(
+                            key: const ValueKey<String>('transaksi-jumlah'),
+                            controller: _jumlahController,
+                            focusNode: _jumlahFocus,
+                            allowNegative: _kode == KodeTrx.koreksi,
+                            labelText: _kode == KodeTrx.penarikan
+                                ? 'AMBIL Rp'
+                                : 'SETOR Rp',
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: (String _) => _simpan(nasabah),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: SiataSpacing.s3),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Tooltip(
+                            message: 'Cetak transaksi ke buku',
+                            child: InkWell(
+                              onTap: () =>
+                                  setState(() => _printKeBuku = !_printKeBuku),
+                              borderRadius: BorderRadius.circular(
+                                SiataRadius.control,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 4,
+                                ),
+                                child: Row(
+                                  children: <Widget>[
+                                    Checkbox(
+                                      value: _printKeBuku,
+                                      onChanged: (bool? v) => setState(
+                                        () => _printKeBuku = v ?? false,
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: Text(
+                                        'Print ke Buku',
+                                        style: SiataTypography.sm.copyWith(
+                                          color: colors.onSurface,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: SiataSpacing.s2),
+                        SiataButton(
+                          label: 'Simpan',
+                          icon: Icons.save_outlined,
+                          loading: _saving,
+                          onPressed: _saveEnabled && !_saving
+                              ? () => _simpan(nasabah)
+                              : null,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: SiataSpacing.s3),
+              // Summary footer + legend
+              SiataSectionCard(
+                color: tokens.cardSubtle,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: SiataSpacing.s3,
+                  vertical: SiataSpacing.s2 + 2,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Wrap(
+                      spacing: SiataSpacing.s4,
+                      runSpacing: SiataSpacing.s1,
+                      alignment: WrapAlignment.spaceBetween,
+                      children: <Widget>[
+                        Text(
+                          'Grand Transaksi: ${fmtRp(grandTransaksi)}',
+                          style: SiataTypography.xs.copyWith(
+                            color: tokens.text,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: SiataTypography.tabularFeatures,
+                          ),
+                        ),
+                        Text(
+                          'Total Tabungan: Rp ${fmtRp(totalTabungan)}',
+                          style: SiataTypography.xs.copyWith(
+                            color: tokens.primary,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: SiataTypography.tabularFeatures,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: SiataSpacing.s1),
+                    Text(
+                      _kodeLegenda,
+                      style: SiataTypography.xs.copyWith(
+                        color: tokens.textMuted,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
-          // 6. Legenda
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(gradient: colors.gradient()),
-            child: Text(
-              _kodeLegenda,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: colors.foreColor,
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
+  }
 
-    final table = DataTableView<TransaksiRow>(
-      columns: <TableColumn<TransaksiRow>>[
-        TableColumn<TransaksiRow>(
-          label: 'TANGGAL',
-          text: (TransaksiRow r) => fmtTgl(fromIsoDate(r.tanggal), _tglPattern),
-          compare: (TransaksiRow r) => r.tanggal,
-          flex: 3,
-          minWidth: 94,
-        ),
-        TableColumn<TransaksiRow>(
-          label: 'TRX',
-          text: (TransaksiRow r) => r.trx,
-          flex: 2,
-          minWidth: 48,
-        ),
-        TableColumn<TransaksiRow>(
-          label: 'SETOR',
-          text: (TransaksiRow r) => fmtRp(r.setor),
-          compare: (TransaksiRow r) => r.setor,
-          alignRight: true,
-          flex: 3,
-          minWidth: 84,
-        ),
-        TableColumn<TransaksiRow>(
-          label: 'AMBIL',
-          text: (TransaksiRow r) => fmtRp(r.ambil),
-          compare: (TransaksiRow r) => r.ambil,
-          alignRight: true,
-          flex: 3,
-          minWidth: 84,
-        ),
-        TableColumn<TransaksiRow>(
-          label: 'SALDO',
-          text: (TransaksiRow r) => fmtRp(r.saldo),
-          compare: (TransaksiRow r) => r.saldo,
-          alignRight: true,
-          flex: 3,
-          minWidth: 88,
-        ),
-      ],
-      rows: riwayat,
-    );
-
-    final footer = Container(
-      color: const Color(0xFFE0E0E0),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 4,
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: <Widget>[
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const Text(
-                'Grand Transaksi',
-                style: TextStyle(color: Colors.black, fontSize: 12),
-              ),
-              const SizedBox(width: 6),
-              _yellowBox(fmtRp(grandTransaksi)),
-            ],
+  Widget _buildRiwayatPanel({
+    required SiataTokens tokens,
+    required NasabahRow? nasabah,
+    required List<TransaksiRow> riwayat,
+  }) {
+    if (nasabah == null) {
+      return const Padding(
+        padding: EdgeInsets.all(SiataSpacing.s4),
+        child: Center(
+          child: SiataStateView(
+            kind: SiataEmptyKind.empty,
+            title: 'Silahkan Ketik Nomor Nasabah',
+            message: 'Masukkan nomor rekening pada tab Transaksi untuk melihat riwayat nasabah.',
           ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const Text(
-                'Total Tabungan',
-                style: TextStyle(color: Colors.black, fontSize: 12),
-              ),
-              const SizedBox(width: 6),
-              _yellowBox(fmtRp(totalTabungan)),
-            ],
-          ),
-        ],
-      ),
-    );
-
-    if (isTablet) {
-      return Column(
-        children: <Widget>[
-          topSection,
-          Expanded(child: table),
-          footer,
-        ],
+        ),
       );
     }
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints box) {
-        if (box.maxHeight >= 520) {
-          return Column(
-            children: <Widget>[
-              topSection,
-              Expanded(child: table),
-              footer,
-            ],
+        final headerCard = Padding(
+          padding: const EdgeInsets.fromLTRB(
+            SiataSpacing.s4,
+            SiataSpacing.s3,
+            SiataSpacing.s4,
+            SiataSpacing.s2,
+          ),
+          child: SiataBalanceCard(
+            label:
+                '${nasabah.nama}${nasabah.kelas.isEmpty ? '' : ' · ${nasabah.kelas}'}',
+            value: 'Rp ${fmtRp(nasabah.saldo)}',
+            subtitle: 'Rekening ${nasabah.nomor} · ${riwayat.length} transaksi',
+          ),
+        );
+        final tableArea = riwayat.isEmpty
+            ? const Padding(
+                padding: EdgeInsets.all(SiataSpacing.s4),
+                child: SiataStateView(
+                  kind: SiataEmptyKind.empty,
+                  title: 'Belum ada transaksi',
+                  message: 'Nasabah ini belum memiliki riwayat transaksi.',
+                ),
+              )
+            : SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  SiataSpacing.s4,
+                  0,
+                  SiataSpacing.s4,
+                  SiataSpacing.s4,
+                ),
+                child: SiataDenseTable<TransaksiRow>(
+                  columns: <SiataTableColumn<TransaksiRow>>[
+                    SiataTableColumn<TransaksiRow>(
+                      label: 'TANGGAL',
+                      text: (TransaksiRow r) =>
+                          fmtTgl(fromIsoDate(r.tanggal), _tglPattern),
+                      minWidth: 94,
+                      flex: 3,
+                    ),
+                    SiataTableColumn<TransaksiRow>(
+                      label: 'TRX',
+                      text: (TransaksiRow r) => r.trx,
+                      minWidth: 44,
+                      flex: 1,
+                    ),
+                    SiataTableColumn<TransaksiRow>(
+                      label: 'SETOR',
+                      text: (TransaksiRow r) => fmtRp(r.setor),
+                      numeric: true,
+                      minWidth: 80,
+                      flex: 2,
+                    ),
+                    SiataTableColumn<TransaksiRow>(
+                      label: 'AMBIL',
+                      text: (TransaksiRow r) => fmtRp(r.ambil),
+                      numeric: true,
+                      minWidth: 80,
+                      flex: 2,
+                    ),
+                    SiataTableColumn<TransaksiRow>(
+                      label: 'SALDO',
+                      text: (TransaksiRow r) => fmtRp(r.saldo),
+                      numeric: true,
+                      minWidth: 88,
+                      flex: 3,
+                    ),
+                  ],
+                  rows: riwayat,
+                  onRowTap: (TransaksiRow r, int _) => _showDetailModal(
+                    trx: r,
+                    nama: nasabah.nama,
+                    kelas: nasabah.kelas,
+                  ),
+                ),
+              );
+        if (box.maxHeight < 420) {
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[headerCard, tableArea],
+            ),
           );
         }
-        final tableHeight = math.max(180.0, box.maxHeight - 360);
-        return SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              topSection,
-              SizedBox(height: tableHeight, child: table),
-              footer,
-            ],
-          ),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            headerCard,
+            Expanded(child: tableArea),
+          ],
         );
       },
     );
   }
 
-  Widget _buildRightPanel({
-    required SiataColors colors,
+  Widget _buildDailyPanel({
+    required SiataTokens tokens,
     required List<DailyTrxRow> rows,
+    required int grandTransaksi,
+    required int totalTabungan,
+    required String teller,
   }) {
     final sumSetor = rows.fold<int>(
       0,
@@ -859,177 +1144,215 @@ class _TransaksiScreenState extends ConsumerState<TransaksiScreen> {
       0,
       (int a, DailyTrxRow r) => a + r.trx.ambil,
     );
-    final timeStr =
-        '${_two(_now.hour)}:${_two(_now.minute)}:${_two(_now.second)}';
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        GradientHeader(
-          height: 46,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'LAPORAN TRANSAKSI TANGGAL : ${fmtTglPanjang(_tanggal)}',
-                  style: TextStyle(
-                    color: colors.foreColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Text(
-                  'J A M $timeStr',
-                  style: TextStyle(
-                    color: colors.foreColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 11,
-                  ),
-                ),
-              ),
-            ],
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints box) {
+        final headerCard = Padding(
+          padding: const EdgeInsets.fromLTRB(
+            SiataSpacing.s3,
+            SiataSpacing.s3,
+            SiataSpacing.s3,
+            SiataSpacing.s2,
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                flex: 2,
-                child: DropdownButtonFormField<String>(
-                  initialValue: _filterField,
-                  isExpanded: true,
-                  dropdownColor: Colors.white,
-                  style: const TextStyle(color: Colors.black, fontSize: 13),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    filled: true,
-                    fillColor: Colors.white,
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 8,
+          child: SiataSectionCard(
+            padding: const EdgeInsets.symmetric(
+              horizontal: SiataSpacing.s3,
+              vertical: SiataSpacing.s2,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: InkWell(
+                        onTap: _pickDate,
+                        child: Text(
+                          'LAPORAN TRANSAKSI TANGGAL : ${fmtTglPanjang(_tanggal)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: SiataTypography.xs.copyWith(
+                            color: tokens.text,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                  items: <DropdownMenuItem<String>>[
-                    for (final opt in _filterOptions)
-                      DropdownMenuItem<String>(value: opt, child: Text(opt)),
+                    const SizedBox(width: SiataSpacing.s2),
+                    _LiveClockText(color: tokens.primary),
                   ],
-                  onChanged: (String? v) {
-                    if (v == null) return;
-                    setState(() {
-                      _filterField = v;
-                      if (v == _filterOptions.first) {
-                        _cariController.clear();
-                        _searchQuery = '';
-                      }
-                    });
-                  },
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 3,
-                child: TextField(
-                  controller: _cariController,
-                  enabled: _filterField != _filterOptions.first,
-                  style: const TextStyle(color: Colors.black, fontSize: 13),
-                  cursorColor: Colors.black,
-                  decoration: const InputDecoration(
-                    hintText: 'Pencarian',
-                    isDense: true,
-                    filled: true,
-                    fillColor: Colors.white,
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 10,
+                const SizedBox(height: SiataSpacing.s2),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      flex: 2,
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _filterField,
+                        isExpanded: true,
+                        style: SiataTypography.xs.copyWith(color: tokens.text),
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 8,
+                          ),
+                        ),
+                        items: <DropdownMenuItem<String>>[
+                          for (final opt in _filterOptions)
+                            DropdownMenuItem<String>(
+                              value: opt,
+                              child: Text(opt),
+                            ),
+                        ],
+                        onChanged: (String? v) {
+                          if (v == null) return;
+                          setState(() {
+                            _filterField = v;
+                            if (v == _filterOptions.first) {
+                              _cariController.clear();
+                              _searchQuery = '';
+                            }
+                          });
+                        },
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: SiataSpacing.s2),
+                    Expanded(
+                      flex: 3,
+                      child: TextField(
+                        controller: _cariController,
+                        enabled: _filterField != _filterOptions.first,
+                        style: SiataTypography.xs.copyWith(color: tokens.text),
+                        decoration: const InputDecoration(
+                          hintText: 'Pencarian',
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 10,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        Expanded(
-          child: DataTableView<DailyTrxRow>(
-            columns: <TableColumn<DailyTrxRow>>[
-              TableColumn<DailyTrxRow>(
-                label: 'TANGGAL',
-                text: (DailyTrxRow r) =>
-                    fmtTgl(fromIsoDate(r.trx.tanggal), _tglPattern),
-                compare: (DailyTrxRow r) => r.trx.tanggal,
-                flex: 3,
-                minWidth: 96,
-              ),
-              TableColumn<DailyTrxRow>(
-                label: 'NOMOR',
-                text: (DailyTrxRow r) => r.trx.nomor.toString(),
-                compare: (DailyTrxRow r) => r.trx.nomor,
-                flex: 2,
-                minWidth: 76,
-              ),
-              TableColumn<DailyTrxRow>(
-                label: 'NAMA',
-                text: (DailyTrxRow r) => r.nama,
-                flex: 4,
-                minWidth: 110,
-              ),
-              TableColumn<DailyTrxRow>(
-                label: 'TRX',
-                text: (DailyTrxRow r) => r.trx.trx,
-                flex: 2,
-                minWidth: 52,
-              ),
-              TableColumn<DailyTrxRow>(
-                label: 'SETOR',
-                text: (DailyTrxRow r) => fmtRp(r.trx.setor),
-                compare: (DailyTrxRow r) => r.trx.setor,
-                alignRight: true,
-                flex: 3,
-                minWidth: 88,
-              ),
-              TableColumn<DailyTrxRow>(
-                label: 'AMBIL',
-                text: (DailyTrxRow r) => fmtRp(r.trx.ambil),
-                compare: (DailyTrxRow r) => r.trx.ambil,
-                alignRight: true,
-                flex: 3,
-                minWidth: 88,
-              ),
-              TableColumn<DailyTrxRow>(
-                label: 'SALDO',
-                text: (DailyTrxRow r) => fmtRp(r.trx.saldo),
-                compare: (DailyTrxRow r) => r.trx.saldo,
-                alignRight: true,
-                flex: 3,
-                minWidth: 92,
-              ),
-            ],
-            rows: rows,
+        );
+        final tableArea = rows.isEmpty
+            ? Padding(
+                padding: const EdgeInsets.all(SiataSpacing.s3),
+                child: SiataStateView(
+                  kind: _searchQuery.trim().isNotEmpty
+                      ? SiataEmptyKind.emptySearch
+                      : SiataEmptyKind.empty,
+                  title: _searchQuery.trim().isNotEmpty
+                      ? 'Tidak ada hasil untuk pencarian ini.'
+                      : 'Belum ada transaksi hari ini.',
+                ),
+              )
+            : SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: SiataSpacing.s3,
+                ),
+                child: SiataDenseTable<DailyTrxRow>(
+                  columns: <SiataTableColumn<DailyTrxRow>>[
+                    SiataTableColumn<DailyTrxRow>(
+                      label: 'TANGGAL',
+                      text: (DailyTrxRow r) =>
+                          fmtTgl(fromIsoDate(r.trx.tanggal), _tglPattern),
+                      minWidth: 88,
+                      flex: 2,
+                    ),
+                    SiataTableColumn<DailyTrxRow>(
+                      label: 'NOMOR',
+                      text: (DailyTrxRow r) => r.trx.nomor.toString(),
+                      minWidth: 64,
+                      flex: 1,
+                    ),
+                    SiataTableColumn<DailyTrxRow>(
+                      label: 'NAMA',
+                      text: (DailyTrxRow r) => r.nama,
+                      minWidth: 104,
+                      flex: 3,
+                    ),
+                    SiataTableColumn<DailyTrxRow>(
+                      label: 'TRX',
+                      text: (DailyTrxRow r) => r.trx.trx,
+                      minWidth: 44,
+                      flex: 1,
+                    ),
+                    SiataTableColumn<DailyTrxRow>(
+                      label: 'SETOR',
+                      text: (DailyTrxRow r) => fmtRp(r.trx.setor),
+                      numeric: true,
+                      minWidth: 80,
+                      flex: 2,
+                    ),
+                    SiataTableColumn<DailyTrxRow>(
+                      label: 'AMBIL',
+                      text: (DailyTrxRow r) => fmtRp(r.trx.ambil),
+                      numeric: true,
+                      minWidth: 80,
+                      flex: 2,
+                    ),
+                    SiataTableColumn<DailyTrxRow>(
+                      label: 'SALDO',
+                      text: (DailyTrxRow r) => fmtRp(r.trx.saldo),
+                      numeric: true,
+                      minWidth: 84,
+                      flex: 2,
+                    ),
+                  ],
+                  rows: rows,
+                  onRowTap: (DailyTrxRow r, int _) =>
+                      _showDetailModal(trx: r.trx, nama: r.nama),
+                ),
+              );
+        final footer = Container(
+          color: tokens.card,
+          padding: const EdgeInsets.symmetric(
+            horizontal: SiataSpacing.s3,
+            vertical: SiataSpacing.s2,
           ),
-        ),
-        Container(
-          color: const Color(0xFFE0E0E0),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           child: Row(
             children: <Widget>[
               Expanded(
-                child: _dailyFooterCol('Jumlah Transaksi', fmtRp(rows.length)),
+                child: _dailyFooterCol(
+                  tokens,
+                  'Jumlah Transaksi',
+                  fmtRp(rows.length),
+                ),
               ),
-              const SizedBox(width: 6),
-              Expanded(child: _dailyFooterCol('Jumlah Setor', fmtRp(sumSetor))),
-              const SizedBox(width: 6),
-              Expanded(child: _dailyFooterCol('Jumlah Ambil', fmtRp(sumAmbil))),
+              const SizedBox(width: SiataSpacing.s2),
+              Expanded(
+                child: _dailyFooterCol(tokens, 'Jumlah Setor', fmtRp(sumSetor)),
+              ),
+              const SizedBox(width: SiataSpacing.s2),
+              Expanded(
+                child: _dailyFooterCol(tokens, 'Jumlah Ambil', fmtRp(sumAmbil)),
+              ),
             ],
           ),
-        ),
-      ],
+        );
+        if (box.maxHeight < 420) {
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[headerCard, tableArea, footer],
+            ),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            headerCard,
+            Expanded(child: tableArea),
+            footer,
+          ],
+        );
+      },
     );
   }
 
@@ -1066,54 +1389,124 @@ class _TransaksiScreenState extends ConsumerState<TransaksiScreen> {
         fmtRp(amount).toLowerCase().contains(query);
   }
 
-  String _two(int n) => n.toString().padLeft(2, '0');
-
-  Widget _dailyFooterCol(String label, String value) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            label,
-            style: const TextStyle(color: Colors.black, fontSize: 11),
+  Widget _dailyFooterCol(SiataTokens tokens, String label, String value) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: SiataSpacing.s2,
+        vertical: SiataSpacing.s1 + 2,
+      ),
+      decoration: BoxDecoration(
+        color: tokens.cardSubtle,
+        borderRadius: BorderRadius.circular(SiataRadius.control),
+        border: Border.all(color: tokens.border),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: SiataTypography.xs.copyWith(color: tokens.textMuted),
+            ),
           ),
-        ),
-        const SizedBox(height: 2),
-        SizedBox(
-          width: double.infinity,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-            color: const Color(0xFFFFFF80),
-            alignment: Alignment.center,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                value,
-                style: const TextStyle(
-                  color: Colors.black,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: SiataTypography.xs.copyWith(
+                color: tokens.text,
+                fontWeight: FontWeight.w700,
+                fontFeatures: SiataTypography.tabularFeatures,
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
+}
 
-  Widget _yellowBox(String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      color: const Color(0xFFFFFF80),
-      child: Text(
-        text,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(
-          color: Colors.black,
-          fontWeight: FontWeight.bold,
-          fontSize: 12,
+/// Isolated 1-second clock ticker so its `setState` does NOT rebuild the outer
+/// `TransaksiScreen` or disrupt active TextInput/IME connections.
+class _LiveClockText extends StatefulWidget {
+  const _LiveClockText({required this.color});
+
+  final Color color;
+
+  @override
+  State<_LiveClockText> createState() => _LiveClockTextState();
+}
+
+class _LiveClockTextState extends State<_LiveClockText> {
+  DateTime _now = DateTime.now();
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (Timer _) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  String _two(int n) => n.toString().padLeft(2, '0');
+
+  @override
+  Widget build(BuildContext context) {
+    final timeStr =
+        '${_two(_now.hour)}:${_two(_now.minute)}:${_two(_now.second)}';
+    return Text(
+      'J A M $timeStr',
+      style: SiataTypography.xs.copyWith(
+        color: widget.color,
+        fontWeight: FontWeight.w700,
+        fontFeatures: SiataTypography.tabularFeatures,
+      ),
+    );
+  }
+}
+
+class _SegmentedChipButton extends StatelessWidget {
+  const _SegmentedChipButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = SiataTokens.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(SiataRadius.control),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: SiataSpacing.s3,
+          vertical: SiataSpacing.s1 + 2,
+        ),
+        decoration: BoxDecoration(
+          color: selected ? tokens.primarySoft : tokens.cardSubtle,
+          borderRadius: BorderRadius.circular(SiataRadius.control),
+          border: Border.all(color: selected ? tokens.primary : tokens.border),
+        ),
+        child: Text(
+          label,
+          style: SiataTypography.xs.copyWith(
+            color: selected ? tokens.primary : tokens.text,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
     );
@@ -1133,18 +1526,20 @@ class _KodeSegment extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primary = Theme.of(context).colorScheme.primary;
-    return GestureDetector(
+    final tokens = SiataTokens.of(context);
+    return InkWell(
       onTap: onTap,
-      child: Container(
-        height: 36,
+      borderRadius: BorderRadius.circular(SiataRadius.control),
+      child: AnimatedContainer(
+        duration: SiataMotion.duration(context),
+        height: 44,
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 6),
         decoration: BoxDecoration(
-          color: selected ? primary : const Color(0xFF404040),
-          borderRadius: BorderRadius.circular(6),
+          color: selected ? tokens.primary : tokens.card,
+          borderRadius: BorderRadius.circular(SiataRadius.control),
           border: Border.all(
-            color: selected ? Colors.white : Colors.white24,
+            color: selected ? tokens.primary : tokens.border,
             width: selected ? 1.5 : 1,
           ),
         ),
@@ -1152,10 +1547,9 @@ class _KodeSegment extends StatelessWidget {
           fit: BoxFit.scaleDown,
           child: Text(
             label,
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-              fontSize: 12,
+            style: SiataTypography.xs.copyWith(
+              color: selected ? tokens.onPrimary : tokens.text,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
             ),
           ),
         ),
@@ -1217,7 +1611,7 @@ class _AnimatedNasabahBannerState extends State<_AnimatedNasabahBanner>
   @override
   Widget build(BuildContext context) {
     final style = TextStyle(
-      color: widget.colors.foreColor,
+      color: widget.colors.onPrimary,
       fontWeight: FontWeight.bold,
       fontSize: 14,
     );
@@ -1257,9 +1651,16 @@ class _AnimatedNasabahBannerState extends State<_AnimatedNasabahBanner>
           ),
         );
       case 3:
+        // Measure with the style and scaler the Text actually renders with,
+        // otherwise the box is too narrow and the tail gets clipped.
         final painter = TextPainter(
-          text: TextSpan(text: widget.text, style: style),
+          text: TextSpan(
+            text: widget.text,
+            style: DefaultTextStyle.of(context).style.merge(style),
+          ),
           textDirection: TextDirection.ltr,
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
         )..layout();
         final textW = painter.width;
         content = LayoutBuilder(
@@ -1275,7 +1676,7 @@ class _AnimatedNasabahBannerState extends State<_AnimatedNasabahBanner>
                       left: dx,
                       top: 0,
                       bottom: 0,
-                      width: textW + 2,
+                      width: textW + 8,
                       child: Center(
                         child: Text(widget.text, style: style, softWrap: false),
                       ),
@@ -1298,7 +1699,7 @@ class _AnimatedNasabahBannerState extends State<_AnimatedNasabahBanner>
     }
 
     return Container(
-      height: 34,
+      height: 36,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(gradient: widget.colors.gradient()),
       child: ClipRect(child: content),

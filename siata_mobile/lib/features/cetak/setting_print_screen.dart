@@ -4,10 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
 
 import '../../core/prefs/print_settings.dart';
-import '../../core/theme/app_theme.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/design_system.dart';
 import '../../core/widgets/enter_next_form.dart';
-import '../../core/widgets/gradient_header.dart';
-import '../../core/widgets/lv_button.dart';
 import '../../core/widgets/number_field.dart';
 import '../../core/widgets/siata_dialogs.dart';
 
@@ -176,18 +175,35 @@ class _SettingPrintScreenState extends ConsumerState<SettingPrintScreen>
 
   @override
   Widget build(BuildContext context) {
-    final colors = SiataColors.of(context);
+    final tokens = SiataTokens.of(context);
     return Scaffold(
+      backgroundColor: tokens.bg,
       appBar: AppBar(
-        foregroundColor: colors.foreColor,
-        flexibleSpace: const GradientHeader(height: double.infinity),
-        title: const Text('Setting Print Out'),
+        backgroundColor: tokens.card,
+        foregroundColor: tokens.text,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              'Setting Print Out',
+              style: SiataTypography.xl.copyWith(color: tokens.text),
+            ),
+            Text(
+              'Operasional / Pengaturan',
+              style: SiataTypography.xs.copyWith(color: tokens.textMuted),
+            ),
+          ],
+        ),
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
-          labelColor: colors.foreColor,
-          unselectedLabelColor: colors.foreColor.withValues(alpha: 0.7),
-          indicatorColor: colors.foreColor,
+          tabAlignment: TabAlignment.start,
+          labelColor: tokens.primary,
+          unselectedLabelColor: tokens.textMuted,
+          indicatorColor: tokens.primary,
+          dividerColor: tokens.border,
           tabs: const <Widget>[
             Tab(text: 'Printer'),
             Tab(text: 'Identitas'),
@@ -197,7 +213,13 @@ class _SettingPrintScreenState extends ConsumerState<SettingPrintScreen>
         ),
       ),
       body: !_loaded
-          ? const Center(child: CircularProgressIndicator())
+          ? const Padding(
+              padding: EdgeInsets.all(SiataSpacing.s4),
+              child: SiataStateView(
+                kind: SiataEmptyKind.loading,
+                title: 'Memuat pengaturan cetak...',
+              ),
+            )
           : EnterNextForm(
               onSubmit: _simpan,
               child: Column(
@@ -213,35 +235,43 @@ class _SettingPrintScreenState extends ConsumerState<SettingPrintScreen>
                       ],
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: <Widget>[
-                        Expanded(
-                          child: LvButton(
-                            caption: 'Simpan',
-                            icon: Icons.save,
-                            onPressed: _simpan,
+                  Container(
+                    decoration: BoxDecoration(
+                      color: tokens.card,
+                      border: Border(top: BorderSide(color: tokens.border)),
+                    ),
+                    padding: const EdgeInsets.all(SiataSpacing.s3),
+                    child: SafeArea(
+                      top: false,
+                      child: Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: SiataButton(
+                              label: 'Simpan',
+                              icon: Icons.save_outlined,
+                              onPressed: _simpan,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: LvButton(
-                            caption: 'Default',
-                            icon: Icons.restore,
-                            onPressed: _resetDefault,
+                          const SizedBox(width: SiataSpacing.s2),
+                          Expanded(
+                            child: SiataButton(
+                              label: 'Default',
+                              variant: SiataButtonVariant.secondary,
+                              icon: Icons.restore_rounded,
+                              onPressed: _resetDefault,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: LvButton(
-                            caption: 'Close',
-                            icon: Icons.close,
-                            onPressed: () => context.pop(),
+                          const SizedBox(width: SiataSpacing.s2),
+                          Expanded(
+                            child: SiataButton(
+                              label: 'Close',
+                              variant: SiataButtonVariant.ghost,
+                              icon: Icons.close_rounded,
+                              onPressed: () => context.pop(),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ],

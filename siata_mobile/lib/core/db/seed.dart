@@ -56,7 +56,7 @@ Future<void> seedDatabase(AppDatabase db) async {
         tabWarna1: const Value<int?>(0xFFC0C0C0),
         tabWarna2: const Value<int?>(0xFF808080),
         tabHuruf: const Value<int?>(0xFF000000),
-        skin: const Value<String>('Aura-7'),
+        skin: const Value<String>('Garuda'),
       ),
     );
   });

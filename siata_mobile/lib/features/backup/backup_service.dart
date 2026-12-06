@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive.dart';
+import 'package:drift/drift.dart' show TableUpdate;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -27,7 +28,6 @@ class BackupService {
     this.resolveTempDir,
     this.resolveDocsDir,
     this.resolvePrefs,
-    this.closeDb,
   });
 
   final AppDatabase _db;
@@ -35,7 +35,6 @@ class BackupService {
   final Future<Directory> Function()? resolveTempDir;
   final Future<Directory> Function()? resolveDocsDir;
   final Future<SharedPreferences> Function()? resolvePrefs;
-  final Future<void> Function()? closeDb;
 
   static const String dbEntryName = 'siata.sqlite';
   static const String prefsEntryName = 'prefs.json';
@@ -49,38 +48,37 @@ class BackupService {
     return resolveTempDir?.call() ?? getTemporaryDirectory();
   }
 
-  Future<File> _dbFile() async {
-    if (resolveDbFile != null) return resolveDbFile!();
-    return AppDatabase.databaseFile();
-  }
-
   Future<SharedPreferences> _prefs() async {
     return resolvePrefs?.call() ?? SharedPreferences.getInstance();
   }
 
   /// Creates `SIATA_Backup_yyyyMMdd_HHmmss.zip` in temp directory.
   ///
-  /// Closes the active DB connection first so all writes are flushed, then
-  /// packs `siata.sqlite`, custom logo (if present), and `prefs.json`.
+  /// Packs a `VACUUM INTO` snapshot as `siata.sqlite`, custom logo (if
+  /// present), and `prefs.json` without closing the active connection.
   Future<Result<File>> createBackupZip({DateTime? now}) async {
     try {
       final settingRows = await _db.settingDao.getAll();
       final logoPath = settingRows.isEmpty ? '' : settingRows.first.logo.trim();
 
-      await (closeDb?.call() ?? _db.close());
-
-      final dbFile = await _dbFile();
-      if (!await dbFile.exists()) {
-        // TODO(spec): conservative guard when database file cannot be located.
-        return const Err<File>(
-          'Backup Gagal',
-          'File database tidak ditemukan.',
-        );
-      }
-
+      // Consistent snapshot from the live connection; the DB stays open so
+      // screens listening to it keep working (closing it could hang/break).
+      final tempDir = await _tempDir();
+      final snapshot = File(
+        p.join(
+          tempDir.path,
+          'siata_snapshot_${DateTime.now().microsecondsSinceEpoch}.sqlite',
+        ),
+      );
+      if (await snapshot.exists()) await snapshot.delete();
       final archive = Archive();
-      final dbBytes = await dbFile.readAsBytes();
-      archive.addFile(ArchiveFile(dbEntryName, dbBytes.length, dbBytes));
+      try {
+        await _db.customStatement('VACUUM INTO ?', <Object>[snapshot.path]);
+        final dbBytes = await snapshot.readAsBytes();
+        archive.addFile(ArchiveFile(dbEntryName, dbBytes.length, dbBytes));
+      } finally {
+        if (await snapshot.exists()) await snapshot.delete();
+      }
 
       if (logoPath.isNotEmpty && !logoPath.startsWith('assets/')) {
         final logoFile = File(logoPath);
@@ -108,7 +106,6 @@ class BackupService {
       }
 
       final stamp = DateFormat('yyyyMMdd_HHmmss').format(now ?? DateTime.now());
-      final tempDir = await _tempDir();
       final outFile = File(p.join(tempDir.path, 'SIATA_Backup_$stamp.zip'));
       await outFile.writeAsBytes(encoded, flush: true);
       return Ok<File>(outFile);
@@ -225,19 +222,45 @@ class BackupService {
         );
       }
 
-      await (closeDb?.call() ?? _db.close());
-
-      final dbFile = await _dbFile();
-      await dbFile.parent.create(recursive: true);
-      await dbFile.writeAsBytes(dbEntry.content as List<int>, flush: true);
-
-      // Clean up stale WAL/SHM files if present.
-      for (final suffix in const <String>['-wal', '-shm']) {
-        final aux = File('${dbFile.path}$suffix');
-        if (await aux.exists()) {
-          await aux.delete();
+      // Copy every table from the backup into the live connection inside one
+      // transaction: atomic, no file swap, and open streams refresh at once.
+      final tempDir = await _tempDir();
+      final source = File(
+        p.join(
+          tempDir.path,
+          'siata_restore_${DateTime.now().microsecondsSinceEpoch}.sqlite',
+        ),
+      );
+      await source.writeAsBytes(dbEntry.content as List<int>, flush: true);
+      try {
+        await _db.customStatement('ATTACH DATABASE ? AS src', <Object>[
+          source.path,
+        ]);
+        try {
+          final tables = await _db
+              .customSelect(
+                "SELECT name FROM src.sqlite_master WHERE type = 'table' "
+                "AND name NOT LIKE 'sqlite_%'",
+              )
+              .get();
+          final names = tables.map((r) => r.read<String>('name')).toList();
+          await _db.transaction(() async {
+            for (final t in names) {
+              await _db.customStatement('DELETE FROM main."$t"');
+              await _db.customStatement(
+                'INSERT INTO main."$t" SELECT * FROM src."$t"',
+              );
+            }
+          });
+        } finally {
+          await _db.customStatement('DETACH DATABASE src');
         }
+      } finally {
+        if (await source.exists()) await source.delete();
       }
+      _db.notifyUpdates(<TableUpdate>{
+        for (final t in _db.allTables) TableUpdate.onTable(t),
+      });
 
       // Restore logo if present in zip.
       final docsDir = await _docsDir();

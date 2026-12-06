@@ -58,8 +58,10 @@ void main() {
       final zipFile = (backupRes as Ok<File>).value;
       expect(p.basename(zipFile.path), 'SIATA_Backup_20261206_103000.zip');
 
-      // Reopen DB, delete all nasabah rows
+      // Second handle on the same file; backup no longer closes the first.
+      await db.close();
       db = AppDatabase.file(dbFile);
+      addTearDown(db.close);
       for (final row in await db.nasabahDao.getAll()) {
         await db.nasabahDao.deleteById(row.nomor);
       }
@@ -153,6 +155,7 @@ void main() {
       expect(dbFile.path.endsWith('siata.sqlite.sqlite'), isTrue);
 
       final db = AppDatabase.open();
+      addTearDown(db.close);
       await db.nasabahDao.insertRow(
         NasabahTableCompanion.insert(
           nomor: const Value<int>(55),
@@ -184,7 +187,9 @@ void main() {
       expect(inspected?.saldo, 123000);
 
       // Delete all nasabah from default DB, then restore without resolveDbFile.
+      await db.close();
       final db2 = AppDatabase.open();
+      addTearDown(db2.close);
       for (final n in await db2.nasabahDao.getAll()) {
         await db2.nasabahDao.deleteById(n.nomor);
       }

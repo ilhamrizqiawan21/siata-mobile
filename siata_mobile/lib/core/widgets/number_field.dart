@@ -25,6 +25,19 @@ void attachSelectAll(FocusNode node, TextEditingController controller) {
   });
 }
 
+/// Text colour that stays readable on the field's own fill. A field with an
+/// explicit fill (legacy white inputs) gets a contrasting colour; otherwise it
+/// follows the active theme so dark mode is not black-on-dark.
+Color fieldTextColor(BuildContext context, InputDecoration? decoration) {
+  final fill = (decoration?.filled ?? false) ? decoration?.fillColor : null;
+  if (fill != null) {
+    return fill.computeLuminance() > 0.5
+        ? const Color(0xFF000000)
+        : const Color(0xFFFFFFFF);
+  }
+  return Theme.of(context).colorScheme.onSurface;
+}
+
 /// TextField accepting digits only.
 class NumberField extends StatefulWidget {
   const NumberField({
@@ -75,9 +88,9 @@ class _NumberFieldState extends State<NumberField> {
       focusNode: _focus,
       enabled: widget.enabled,
       keyboardType: TextInputType.number,
-      // Fields are white-filled; the theme's body colour is FORECOLOR (white).
-      style: const TextStyle(color: Colors.black),
-      cursorColor: Colors.black,
+      scrollPadding: const EdgeInsets.only(bottom: 120),
+      style: TextStyle(color: fieldTextColor(context, widget.decoration)),
+      cursorColor: fieldTextColor(context, widget.decoration),
       textInputAction: widget.textInputAction,
       inputFormatters: <TextInputFormatter>[
         FilteringTextInputFormatter.digitsOnly,

@@ -8,8 +8,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../../core/format/dates.dart';
-import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/gradient_header.dart';
+import '../../../core/widgets/app_scaffold.dart';
 import '../laporan_models.dart';
 
 /// Converts VB6 DataReport twips into PDF points (`1 pt = 20 twips`).
@@ -246,13 +245,9 @@ class ReportPreviewScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = SiataColors.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        foregroundColor: colors.foreColor,
-        flexibleSpace: const GradientHeader(height: double.infinity),
-        title: Text(title),
-      ),
+    return AppScaffold(
+      title: title,
+      subtitle: 'Operasional / Pratinjau Laporan',
       body: PdfPreview(
         build: (PdfPageFormat _) async => await buildPdf(),
         initialPageFormat: PdfPageFormat.a4,

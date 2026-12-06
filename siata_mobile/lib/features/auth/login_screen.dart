@@ -6,20 +6,15 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/format/dates.dart';
+import '../../core/prefs/theme_mode_pref.dart';
 import '../../core/result.dart';
 import '../../core/session.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/design_system.dart';
 import '../../core/widgets/enter_next_form.dart';
-import '../../core/widgets/lv_button.dart';
 import '../../core/widgets/number_field.dart';
 import '../../core/widgets/siata_dialogs.dart';
 import 'auth_service.dart';
-
-// Original form size in twips (frmLogin1.frm.txt ClientWidth/ClientHeight).
-const double _formW = 6000;
-const double _formH = 4530;
-const double _bgW = 400;
-const double _bgH = 303;
-const Color _red = Color(0xFFC00000);
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -35,6 +30,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final FocusNode _passFocus = FocusNode();
   late final Timer _timer;
   DateTime _now = DateTime.now();
+  bool _submitting = false;
 
   @override
   void initState() {
@@ -57,286 +53,228 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _login() async {
-    final result = await ref
-        .read(authServiceProvider)
-        .login(_user.text, _pass.text);
-    if (!mounted) return;
-    switch (result) {
-      case Ok<String>(:final value):
-        ref.read(sessionProvider.notifier).login(value);
-        context.go('/teller');
-      case Err<String>(:final judul, :final pesan):
-        await showError(context, judul, pesan);
-        if (!mounted) return;
-        if (pesan == 'Maaf, Password anda salah!') {
-          _passFocus.requestFocus();
-          _pass.selection = TextSelection(
-            baseOffset: 0,
-            extentOffset: _pass.text.length,
-          );
-        } else {
-          _userFocus.requestFocus();
-        }
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    try {
+      final result = await ref
+          .read(authServiceProvider)
+          .login(_user.text, _pass.text);
+      if (!mounted) return;
+      switch (result) {
+        case Ok<String>(:final value):
+          ref.read(sessionProvider.notifier).login(value);
+          context.go('/teller');
+        case Err<String>(:final judul, :final pesan):
+          await showError(context, judul, pesan);
+          if (!mounted) return;
+          if (pesan == 'Maaf, Password anda salah!') {
+            _passFocus.requestFocus();
+            _pass.selection = TextSelection(
+              baseOffset: 0,
+              extentOffset: _pass.text.length,
+            );
+          } else {
+            _userFocus.requestFocus();
+          }
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
   }
 
   String _two(int n) => n.toString().padLeft(2, '0');
 
+  Future<void> _cycleThemeMode() async {
+    final cur = ref.read(themeModeProvider);
+    final next = switch (cur) {
+      ThemeMode.system => ThemeMode.light,
+      ThemeMode.light => ThemeMode.dark,
+      ThemeMode.dark => ThemeMode.system,
+    };
+    await ref.read(themeModeProvider.notifier).setMode(next);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final tokens = SiataTokens.of(context);
     final instansi = ref.watch(instansiProvider).value ?? '';
+    final subtitleInstansi = instansi.trim().isNotEmpty
+        ? '$instansi · Sistem Informasi Administrasi Tabungan'
+        : 'Sistem Informasi Administrasi Tabungan';
     final time = '${_two(_now.hour)}:${_two(_now.minute)}:${_two(_now.second)}';
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints box) {
-            // Render the background with BoxFit.contain semantics.
-            final scale = (box.maxWidth / _bgW) < (box.maxHeight / _bgH)
-                ? box.maxWidth / _bgW
-                : box.maxHeight / _bgH;
-            final w = _bgW * scale;
-            final h = _bgH * scale;
-            final sx = w / _formW;
-            final sy = h / _formH;
-            Widget at(
-              double l,
-              double t,
-              double width,
-              double height,
-              Widget child,
-            ) => Positioned(
-              left: l * sx,
-              top: t * sy,
-              width: width * sx,
-              height: height * sy,
-              child: child,
-            );
-            final fieldFont = (375 * sy * 0.55).clamp(10.0, 18.0);
-            final btnH = 465 * sy;
-            final labelStyle = TextStyle(
-              color: Colors.white,
-              fontSize: (h * 0.035).clamp(10.0, 14.0),
-            );
-            return Center(
-              child: SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
+    final themeMode = ref.watch(themeModeProvider);
+    final themeIcon = switch (themeMode) {
+      ThemeMode.light => Icons.light_mode_outlined,
+      ThemeMode.dark => Icons.dark_mode_outlined,
+      ThemeMode.system => Icons.brightness_auto_outlined,
+    };
+
+    return AppScaffold(
+      title: 'SIATA Garuda',
+      subtitle: 'Operasional / Akses',
+      showBackButton: false,
+      actions: <Widget>[
+        IconButton(
+          tooltip: 'Mode tema: ${ThemeModePref.label(themeMode)}',
+          icon: Icon(themeIcon, color: tokens.text),
+          onPressed: _cycleThemeMode,
+        ),
+      ],
+      body: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints box) {
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(SiataSpacing.s4),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: (box.maxHeight - SiataSpacing.s8).clamp(
+                  0,
+                  double.infinity,
+                ),
+              ),
+              child: Center(
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: box.maxHeight),
-                  child: Center(
-                    child: SizedBox(
-                      width: w,
-                      height: h,
-                      child: Stack(
-                        clipBehavior: Clip.hardEdge,
-                        children: <Widget>[
-                          Positioned.fill(
-                            child: Image.asset(
-                              'assets/images/frmLogin1_frmLogin1_004.jpg',
-                              fit: BoxFit.fill,
-                              errorBuilder: (
-                                BuildContext c,
-                                Object e,
-                                StackTrace? s,
-                              ) => const ColoredBox(color: Colors.black),
-                            ),
-                          ),
-                          at(
-                            165,
-                            0,
-                            480,
-                            480,
-                            Image.asset(
-                              'assets/images/frmLogin1_Image1_008.gif',
-                              fit: BoxFit.fill,
-                              errorBuilder: (
-                                BuildContext c,
-                                Object e,
-                                StackTrace? s,
-                              ) => const SizedBox.shrink(),
-                            ),
-                          ),
-                          at(
-                            700,
-                            15,
-                            3600,
-                            450,
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerRight,
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: <Widget>[
-                                    Text(
-                                      fmtTglPanjang(_now),
-                                      style: labelStyle,
-                                    ),
-                                    Text(time, style: labelStyle),
-                                  ],
+                  constraints: const BoxConstraints(
+                    maxWidth: SiataBreakpoints.authMaxWidth,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      SiataSectionCard(
+                        padding: const EdgeInsets.all(SiataSpacing.s6),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            Row(
+                              children: <Widget>[
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(
+                                    SiataRadius.control,
+                                  ),
+                                  child: Image.asset(
+                                    'assets/images/LOGO SIATA.jpg',
+                                    width: 48,
+                                    height: 48,
+                                    fit: BoxFit.cover,
+                                    errorBuilder:
+                                        (
+                                          BuildContext c,
+                                          Object e,
+                                          StackTrace? s,
+                                        ) => Container(
+                                          width: 48,
+                                          height: 48,
+                                          color: tokens.primarySoft,
+                                          child: Icon(
+                                            Icons.account_balance_rounded,
+                                            color: tokens.primary,
+                                          ),
+                                        ),
+                                  ),
                                 ),
+                                const SizedBox(width: SiataSpacing.s3),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: <Widget>[
+                                      Text(
+                                        'Selamat datang',
+                                        style: SiataTypography.display2xl
+                                            .copyWith(color: tokens.text),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        subtitleInstansi,
+                                        style: SiataTypography.xs.copyWith(
+                                          color: tokens.textMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: SiataSpacing.s6),
+                            EnterSubmitShortcut(
+                              onEnter: () => _passFocus.requestFocus(),
+                              child: SiataTextField(
+                                label: 'Username',
+                                controller: _user,
+                                focusNode: _userFocus,
+                                hintText: 'ADMIN',
+                                textInputAction: TextInputAction.next,
+                                onSubmitted: (String _) =>
+                                    _passFocus.requestFocus(),
                               ),
                             ),
-                          ),
-                          at(
-                            3600,
-                            1760,
-                            2055,
-                            360,
-                            _field(
-                              controller: _user,
-                              focus: _userFocus,
-                              tip: 'Username',
-                              font: fieldFont,
-                              action: TextInputAction.next,
-                              onSubmitted: (String _) =>
-                                  _passFocus.requestFocus(),
+                            const SizedBox(height: SiataSpacing.s4),
+                            EnterSubmitShortcut(
+                              onEnter: _login,
+                              child: SiataTextField(
+                                label: 'Password',
+                                controller: _pass,
+                                focusNode: _passFocus,
+                                hintText: '••••••',
+                                obscureText: true,
+                                textInputAction: TextInputAction.done,
+                                onSubmitted: (String _) => _login(),
+                              ),
                             ),
-                          ),
-                          at(
-                            3600,
-                            2539,
-                            2055,
-                            360,
-                            _field(
-                              controller: _pass,
-                              focus: _passFocus,
-                              tip: 'Password',
-                              font: fieldFont,
-                              obscure: true,
-                              action: TextInputAction.done,
-                              onSubmitted: (String _) => _login(),
-                            ),
-                          ),
-                          at(
-                            3240,
-                            3120,
-                            1095,
-                            465,
-                            LvButton(
-                              caption: '&Login',
-                              height: btnH,
-                              fontSize: (btnH * 0.45).clamp(10.0, 14.0),
+                            const SizedBox(height: SiataSpacing.s5),
+                            SiataButton(
+                              label: 'Login',
+                              fullWidth: true,
+                              loading: _submitting,
                               onPressed: _login,
                             ),
-                          ),
-                          at(
-                            4560,
-                            3120,
-                            1095,
-                            465,
-                            LvButton(
-                              caption: '&Cancel',
-                              height: btnH,
-                              fontSize: (btnH * 0.45).clamp(10.0, 14.0),
-                              onPressed: () => SystemNavigator.pop(),
-                            ),
-                          ),
-                          Positioned(
-                            right: 8 + 0.0,
-                            top: 3680 * sy,
-                            child: Tooltip(
-                              message: 'Bantuan',
-                              child: GestureDetector(
-                                onTap: () => showInfo(
-                                  context,
-                                  'Login',
-                                  'Username : admin\nPassword : admin\nuntuk ganti Password\nubah di PENGATURAN',
-                                ),
-                                child: Container(
-                                  width: 28,
-                                  height: 28,
-                                  decoration: const BoxDecoration(
-                                    color: _red,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: const Icon(
-                                    Icons.question_mark,
-                                    color: Colors.white,
-                                    size: 18,
+                            const SizedBox(height: SiataSpacing.s3),
+                            Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: SiataSpacing.s2,
+                              runSpacing: SiataSpacing.s2,
+                              children: <Widget>[
+                                SiataButton(
+                                  label: 'Bantuan login',
+                                  variant: SiataButtonVariant.ghost,
+                                  icon: Icons.help_outline_rounded,
+                                  minHeight: SiataSizes.compactButtonHeight,
+                                  onPressed: () => showInfo(
+                                    context,
+                                    'Login',
+                                    'Username : admin\nPassword : admin\nuntuk ganti Password\nubah di PENGATURAN',
                                   ),
                                 ),
-                              ),
-                            ),
-                          ),
-                          at(
-                            0,
-                            4200,
-                            _formW,
-                            300,
-                            Container(
-                              color: _red,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                              alignment: Alignment.centerRight,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  instansi,
-                                  style: const TextStyle(
-                                    color: Color(0xFFFFFF00),
-                                    fontWeight: FontWeight.w900,
-                                    fontStyle: FontStyle.italic,
-                                    fontSize: 13,
-                                  ),
+                                SiataButton(
+                                  label: 'Cancel',
+                                  variant: SiataButtonVariant.secondary,
+                                  minHeight: SiataSizes.compactButtonHeight,
+                                  onPressed: () => SystemNavigator.pop(),
                                 ),
-                              ),
+                              ],
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: SiataSpacing.s3),
+                      Text(
+                        '${fmtTglPanjang(_now)} · $time',
+                        textAlign: TextAlign.center,
+                        style: SiataTypography.xs.copyWith(
+                          color: tokens.textMuted,
+                          fontFeatures: SiataTypography.tabularFeatures,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _field({
-    required TextEditingController controller,
-    required FocusNode focus,
-    required String tip,
-    required double font,
-    required TextInputAction action,
-    required ValueChanged<String> onSubmitted,
-    bool obscure = false,
-  }) {
-    return Tooltip(
-      message: tip,
-      child: Align(
-        alignment: Alignment.center,
-        child: EnterSubmitShortcut(
-          onEnter: () => onSubmitted(controller.text),
-          child: TextField(
-            controller: controller,
-            focusNode: focus,
-            obscureText: obscure,
-            textInputAction: action,
-            onSubmitted: onSubmitted,
-            style: TextStyle(color: Colors.black, fontSize: font),
-            cursorColor: Colors.black,
-            decoration: const InputDecoration(
-              isDense: true,
-              filled: false,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              disabledBorder: InputBorder.none,
-              errorBorder: InputBorder.none,
-              focusedErrorBorder: InputBorder.none,
-              contentPadding: EdgeInsets.symmetric(horizontal: 4),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

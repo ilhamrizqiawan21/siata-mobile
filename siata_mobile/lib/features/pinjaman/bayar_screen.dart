@@ -8,9 +8,8 @@ import '../../core/format/terbilang.dart';
 import '../../core/prefs/print_settings.dart';
 import '../../core/result.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/data_table_view.dart';
-import '../../core/widgets/gradient_header.dart';
-import '../../core/widgets/lv_button.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/design_system.dart';
 import '../../core/widgets/money_field.dart';
 import '../../core/widgets/number_field.dart';
 import '../../core/widgets/siata_dialogs.dart';
@@ -129,11 +128,13 @@ class _BayarScreenState extends ConsumerState<BayarScreen> {
       if (!mounted) return;
       switch (res) {
         case Err<BayarOutcome>(:final judul, :final pesan):
+          setState(() => _saving = false);
           await showError(context, judul, pesan);
         case Ok<BayarOutcome>(:final value):
           _bayarController.clear();
           setState(() {
             _bayarInput = 0;
+            _saving = false;
             if (value.sisaBaru == 0) {
               _selectedNoPinjam = null;
             }
@@ -182,21 +183,12 @@ class _BayarScreenState extends ConsumerState<BayarScreen> {
     return PinjamanService.formatNo('B', maxVal + 1);
   }
 
-  Widget _sectionBanner(String title) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    color: const Color(0xFF800000),
-    child: Text(
-      title,
-      textAlign: TextAlign.center,
-      style: const TextStyle(
-        color: Colors.white,
-        fontWeight: FontWeight.bold,
-        fontSize: 13,
-      ),
-    ),
-  );
-
-  Widget _readOnlyRow(String label, String value) => Padding(
+  Widget _readOnlyRow(
+    SiataTokens tokens,
+    String label,
+    String value, {
+    bool tabular = false,
+  }) => Padding(
     padding: const EdgeInsets.only(bottom: 6),
     child: Row(
       children: <Widget>[
@@ -204,25 +196,18 @@ class _BayarScreenState extends ConsumerState<BayarScreen> {
           width: 152,
           child: Text(
             label,
-            style: const TextStyle(color: Colors.white, fontSize: 13),
+            style: SiataTypography.xs.copyWith(color: tokens.textMuted),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: SiataSpacing.s2),
         Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFFFC0),
-              border: Border.all(color: Colors.black38),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(
-              value,
-              style: const TextStyle(
-                color: Colors.black,
-                fontWeight: FontWeight.w600,
-                fontSize: 13,
-              ),
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: SiataTypography.sm.copyWith(
+              color: tokens.text,
+              fontWeight: FontWeight.w600,
+              fontFeatures: tabular ? SiataTypography.tabularFeatures : null,
             ),
           ),
         ),
@@ -232,6 +217,7 @@ class _BayarScreenState extends ConsumerState<BayarScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = SiataTokens.of(context);
     final colors = SiataColors.of(context);
     final borrowers = ref.watch(peminjamListProvider).value ?? <PeminjamRow>[];
     final allLoans = ref.watch(pinjamanListProvider).value ?? <PinjamanRow>[];
@@ -251,9 +237,7 @@ class _BayarScreenState extends ConsumerState<BayarScreen> {
         : allLoans
               .where(
                 (PinjamanRow r) =>
-                    r.kodePeminjam == borrower!.nomor &&
-                    r.keterangan == 'BELUM LUNAS' &&
-                    r.sisa > 0,
+                    r.kodePeminjam == borrower!.nomor && r.sisa > 0,
               )
               .toList();
 
@@ -266,21 +250,26 @@ class _BayarScreenState extends ConsumerState<BayarScreen> {
         }
       }
     }
-    selectedLoan ??= unpaidLoans.isNotEmpty ? unpaidLoans.first : null;
+    selectedLoan ??= unpaidLoans.isEmpty ? null : unpaidLoans.first;
 
     final validBayar =
-        selectedLoan != null &&
+        (selectedLoan != null &&
             _bayarInput > 0 &&
-            _bayarInput <= selectedLoan.sisa
+            _bayarInput <= selectedLoan.sisa)
         ? _bayarInput
         : 0;
-
     final loanBayarIni = (selectedLoan?.setoran ?? 0) + validBayar;
-    final loanSisaIni = (selectedLoan?.sisa ?? 0) - validBayar;
+    final loanSisaIni = ((selectedLoan?.sisa ?? 0) - validBayar).clamp(
+      0,
+      1 << 60,
+    );
 
     final totalPinjam = borrower?.total ?? 0;
     final liveTotalBayar = (borrower?.bayar ?? 0) + validBayar;
-    final liveTotalSisa = (borrower?.sisa ?? 0) - validBayar;
+    final liveTotalSisa = ((borrower?.sisa ?? 0) - validBayar).clamp(
+      0,
+      1 << 60,
+    );
 
     final String liveStatus;
     if (borrower == null) {
@@ -298,283 +287,364 @@ class _BayarScreenState extends ConsumerState<BayarScreen> {
               .toList();
     final nextNo = _nextNoBayar(allPayments);
 
-    return Scaffold(
-      appBar: AppBar(
-        foregroundColor: colors.foreColor,
-        flexibleSpace: const GradientHeader(height: double.infinity),
-        title: const Text('Pembayaran Pinjaman'),
-      ),
+    return AppScaffold(
+      title: 'Pembayaran Pinjaman',
+      subtitle: 'Operasional / Pinjaman',
+      maxBodyWidth: 840,
       body: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(10),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.all(SiataSpacing.s4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              _sectionBanner('Informasi Peminjam'),
-              const SizedBox(height: 8),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    flex: 2,
-                    child: NumberField(
-                      controller: _kodeController,
-                      focusNode: _kodeFocus,
-                      textInputAction: TextInputAction.next,
-                      onChanged: _onKodeChanged,
-                      onSubmitted: (String _) => _bayarFocus.requestFocus(),
-                      decoration: const InputDecoration(
-                        labelText: 'Nomor Peminjam',
-                        labelStyle: TextStyle(color: Colors.black87),
-                        isDense: true,
-                        filled: true,
-                        fillColor: Colors.white,
-                      ),
+              Text(
+                'Informasi Peminjam',
+                style: SiataTypography.sm.copyWith(
+                  color: tokens.textMuted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: SiataSpacing.s2),
+              SiataSectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          flex: 2,
+                          child: NumberField(
+                            controller: _kodeController,
+                            focusNode: _kodeFocus,
+                            textInputAction: TextInputAction.next,
+                            onChanged: _onKodeChanged,
+                            onSubmitted: (String _) =>
+                                _bayarFocus.requestFocus(),
+                            decoration: const InputDecoration(
+                              labelText: 'Nomor Peminjam',
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: SiataSpacing.s2),
+                        Expanded(
+                          flex: 3,
+                          child: DropdownButtonFormField<int>(
+                            key: ValueKey<int?>(borrower?.nomor),
+                            initialValue: borrower?.nomor,
+                            isExpanded: true,
+                            style: SiataTypography.sm.copyWith(
+                              color: tokens.text,
+                            ),
+                            decoration: const InputDecoration(
+                              labelText: 'Nama Peminjam',
+                              isDense: true,
+                            ),
+                            items: <DropdownMenuItem<int>>[
+                              for (final b in borrowers)
+                                DropdownMenuItem<int>(
+                                  value: b.nomor,
+                                  child: Text('${b.nomor} - ${b.nama}'),
+                                ),
+                            ],
+                            onChanged: _onDropdownBorrower,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 3,
-                    child: DropdownButtonFormField<int>(
-                      key: ValueKey<int?>(borrower?.nomor),
-                      initialValue: borrower?.nomor,
-                      isExpanded: true,
-                      dropdownColor: Colors.white,
-                      style: const TextStyle(color: Colors.black, fontSize: 13),
-                      decoration: const InputDecoration(
-                        labelText: 'Nama Peminjam',
-                        labelStyle: TextStyle(color: Colors.black87),
-                        isDense: true,
-                        filled: true,
-                        fillColor: Colors.white,
+                    const SizedBox(height: SiataSpacing.s3),
+                    _readOnlyRow(
+                      tokens,
+                      'Nama Peminjam',
+                      borrower?.nama ?? '-',
+                    ),
+                    _readOnlyRow(tokens, 'Jabatan', borrower?.jabatan ?? '-'),
+                    _readOnlyRow(tokens, 'Alamat', borrower?.alamat ?? '-'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: SiataSpacing.s4),
+              Text(
+                'Informasi Pinjaman',
+                style: SiataTypography.sm.copyWith(
+                  color: tokens.textMuted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: SiataSpacing.s2),
+              SiataSectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    _readOnlyRow(
+                      tokens,
+                      'Total Pinjaman',
+                      fmtRp(totalPinjam),
+                      tabular: true,
+                    ),
+                    _readOnlyRow(
+                      tokens,
+                      'Pinjaman sudah dibayar',
+                      fmtRp(liveTotalBayar),
+                      tabular: true,
+                    ),
+                    _readOnlyRow(
+                      tokens,
+                      'Sisa Pinjaman',
+                      fmtRp(liveTotalSisa),
+                      tabular: true,
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            'Status Pinjaman',
+                            style: SiataTypography.xs.copyWith(
+                              color: tokens.textMuted,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: SiataSpacing.s2),
+                        borrower == null
+                            ? Text(
+                                liveStatus,
+                                style: SiataTypography.sm.copyWith(
+                                  color: tokens.textMuted,
+                                ),
+                              )
+                            : SiataStatusChip(
+                                label: liveStatus,
+                                tone: liveStatus == 'LUNAS'
+                                    ? SiataStatusTone.success
+                                    : SiataStatusTone.warning,
+                              ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: SiataSpacing.s4),
+              Text(
+                'Pinjaman Yang Di Bayar',
+                style: SiataTypography.sm.copyWith(
+                  color: tokens.textMuted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: SiataSpacing.s2),
+              SiataSectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    DropdownButtonFormField<String>(
+                      key: ValueKey<String>(
+                        '${borrower?.nomor}-${selectedLoan?.no}-${unpaidLoans.length}',
                       ),
-                      items: <DropdownMenuItem<int>>[
-                        for (final b in borrowers)
-                          DropdownMenuItem<int>(
-                            value: b.nomor,
-                            child: Text('${b.nomor} - ${b.nama}'),
+                      initialValue: selectedLoan?.no,
+                      isExpanded: true,
+                      style: SiataTypography.sm.copyWith(color: tokens.text),
+                      decoration: const InputDecoration(
+                        labelText: 'No Transaksi',
+                        isDense: true,
+                      ),
+                      items: <DropdownMenuItem<String>>[
+                        for (final loan in unpaidLoans)
+                          DropdownMenuItem<String>(
+                            value: loan.no,
+                            child: Text(
+                              '${loan.no} (Sisa Rp ${fmtRp(loan.sisa)})',
+                            ),
                           ),
                       ],
-                      onChanged: _onDropdownBorrower,
+                      onChanged: (String? v) => setState(() {
+                        _selectedNoPinjam = v;
+                        _bayarController.clear();
+                        _bayarInput = 0;
+                      }),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              _readOnlyRow('Nama Peminjam', borrower?.nama ?? '-'),
-              _readOnlyRow('Jabatan', borrower?.jabatan ?? '-'),
-              _readOnlyRow('Alamat', borrower?.alamat ?? '-'),
-              const SizedBox(height: 6),
-              _sectionBanner('Informasi Pinjaman'),
-              const SizedBox(height: 8),
-              _readOnlyRow('Total Pinjaman', fmtRp(totalPinjam)),
-              _readOnlyRow('Pinjaman sudah dibayar', fmtRp(liveTotalBayar)),
-              _readOnlyRow('Sisa Pinjaman', fmtRp(liveTotalSisa)),
-              _readOnlyRow('Status Pinjaman', liveStatus),
-              const SizedBox(height: 6),
-              _sectionBanner('Pinjaman Yang Di Bayar'),
-              const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                key: ValueKey<String>(
-                  '${borrower?.nomor}-${selectedLoan?.no}-${unpaidLoans.length}',
-                ),
-                initialValue: selectedLoan?.no,
-                isExpanded: true,
-                dropdownColor: Colors.white,
-                style: const TextStyle(color: Colors.black, fontSize: 13),
-                decoration: const InputDecoration(
-                  labelText: 'No Transaksi',
-                  labelStyle: TextStyle(color: Colors.black87),
-                  isDense: true,
-                  filled: true,
-                  fillColor: Colors.white,
-                ),
-                items: <DropdownMenuItem<String>>[
-                  for (final loan in unpaidLoans)
-                    DropdownMenuItem<String>(
-                      value: loan.no,
-                      child: Text('${loan.no} (Sisa Rp ${fmtRp(loan.sisa)})'),
+                    const SizedBox(height: SiataSpacing.s3),
+                    _readOnlyRow(
+                      tokens,
+                      'Tanggal Pinjaman',
+                      selectedLoan == null
+                          ? '-'
+                          : fmtTgl(
+                              fromIsoDate(selectedLoan.tanggal),
+                              _tglPattern,
+                            ),
                     ),
-                ],
-                onChanged: (String? v) => setState(() {
-                  _selectedNoPinjam = v;
-                  _bayarController.clear();
-                  _bayarInput = 0;
-                }),
-              ),
-              const SizedBox(height: 8),
-              _readOnlyRow(
-                'Tanggal Pinjaman',
-                selectedLoan == null
-                    ? '-'
-                    : fmtTgl(fromIsoDate(selectedLoan.tanggal), _tglPattern),
-              ),
-              _readOnlyRow(
-                'Jumlah Pinjaman',
-                fmtRp(selectedLoan?.pinjaman ?? 0),
-              ),
-              _readOnlyRow('Sudah dibayar', fmtRp(loanBayarIni)),
-              _readOnlyRow('Sisa Pinjaman ', fmtRp(loanSisaIni)),
-              const SizedBox(height: 6),
-              _sectionBanner('Bayar Pinjaman'),
-              const SizedBox(height: 8),
-              _readOnlyRow('No Bayar', nextNo),
-              const SizedBox(height: 4),
-              InkWell(
-                onTap: _pickDate,
-                child: InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'Tanggal Bayar',
-                    labelStyle: TextStyle(color: Colors.black87),
-                    isDense: true,
-                    filled: true,
-                    fillColor: Colors.white,
-                    suffixIcon: Icon(
-                      Icons.calendar_month,
-                      color: Colors.black,
-                      size: 18,
+                    _readOnlyRow(
+                      tokens,
+                      'Jumlah Pinjaman',
+                      fmtRp(selectedLoan?.pinjaman ?? 0),
+                      tabular: true,
                     ),
-                  ),
-                  child: Text(
-                    fmtTgl(_tanggal, _tglPattern),
-                    style: const TextStyle(color: Colors.black, fontSize: 13),
-                  ),
+                    _readOnlyRow(
+                      tokens,
+                      'Sudah dibayar',
+                      fmtRp(loanBayarIni),
+                      tabular: true,
+                    ),
+                    _readOnlyRow(
+                      tokens,
+                      'Sisa Pinjaman ',
+                      fmtRp(loanSisaIni),
+                      tabular: true,
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 8),
-              MoneyField(
-                controller: _bayarController,
-                focusNode: _bayarFocus,
-                enabled: selectedLoan != null,
-                labelText: 'Bayar',
-                textInputAction: TextInputAction.done,
-                onChanged: (int v) => _onBayarChanged(v, selectedLoan),
-                onSubmitted: (String _) => _simpan(selectedLoan),
-              ),
-              if (validBayar > 0) ...<Widget>[
-                const SizedBox(height: 4),
-                Text(
-                  terbilangRupiah(validBayar),
-                  style: TextStyle(
-                    color: colors.foreColor,
-                    fontSize: 12,
-                    fontStyle: FontStyle.italic,
-                  ),
+              const SizedBox(height: SiataSpacing.s4),
+              Text(
+                'Bayar Pinjaman',
+                style: SiataTypography.sm.copyWith(
+                  color: tokens.textMuted,
+                  fontWeight: FontWeight.w600,
                 ),
-              ],
-              const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: LvButton(
-                      caption: 'Save',
-                      icon: Icons.save,
-                      height: 40,
-                      onPressed: _saving ? null : () => _simpan(selectedLoan),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: LvButton(
-                      caption: 'Close',
-                      icon: Icons.close,
-                      height: 40,
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ),
-                ],
               ),
-              const SizedBox(height: 10),
-              _sectionBanner('Histori Pembayaran'),
-              SizedBox(
-                height: 220,
-                child: DataTableView<PembayaranRow>(
-                  columns: <TableColumn<PembayaranRow>>[
-                    TableColumn<PembayaranRow>(
-                      label: 'NO',
-                      text: (PembayaranRow r) => r.no,
-                      flex: 2,
-                      minWidth: tableColMinWidth(
-                        context,
-                        'NO',
-                        payments.map((PembayaranRow r) => r.no),
-                      ),
-                    ),
-                    TableColumn<PembayaranRow>(
-                      label: 'TANGGAL',
-                      text: (PembayaranRow r) =>
-                          fmtTgl(fromIsoDate(r.tanggal), _tglPattern),
-                      compare: (PembayaranRow r) => r.tanggal,
-                      flex: 3,
-                      minWidth: tableColMinWidth(
-                        context,
-                        'TANGGAL',
-                        payments.map(
-                          (PembayaranRow r) =>
-                              fmtTgl(fromIsoDate(r.tanggal), _tglPattern),
+              const SizedBox(height: SiataSpacing.s2),
+              SiataSectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    _readOnlyRow(tokens, 'No Bayar', nextNo),
+                    const SizedBox(height: SiataSpacing.s2),
+                    InkWell(
+                      onTap: _pickDate,
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          labelText: 'Tanggal Bayar',
+                          isDense: true,
+                          suffixIcon: Icon(
+                            Icons.calendar_month_outlined,
+                            color: tokens.primary,
+                            size: 18,
+                          ),
+                        ),
+                        child: Text(
+                          fmtTgl(_tanggal, _tglPattern),
+                          style: SiataTypography.sm.copyWith(
+                            color: tokens.text,
+                          ),
                         ),
                       ),
                     ),
-                    TableColumn<PembayaranRow>(
+                    const SizedBox(height: SiataSpacing.s3),
+                    MoneyField(
+                      controller: _bayarController,
+                      focusNode: _bayarFocus,
+                      enabled: selectedLoan != null,
+                      labelText: 'Bayar',
+                      textInputAction: TextInputAction.done,
+                      onChanged: (int v) => _onBayarChanged(v, selectedLoan),
+                      onSubmitted: (String _) => _simpan(selectedLoan),
+                    ),
+                    if (validBayar > 0) ...<Widget>[
+                      const SizedBox(height: SiataSpacing.s2),
+                      Text(
+                        terbilangRupiah(validBayar),
+                        style: SiataTypography.xs.copyWith(
+                          color: colors.onSurface,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: SiataSpacing.s4),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: SiataButton(
+                            label: 'Close',
+                            variant: SiataButtonVariant.secondary,
+                            icon: Icons.close_rounded,
+                            onPressed: () => Navigator.of(context).pop(),
+                          ),
+                        ),
+                        const SizedBox(width: SiataSpacing.s3),
+                        Expanded(
+                          child: SiataButton(
+                            label: 'Save',
+                            icon: Icons.save_outlined,
+                            loading: _saving,
+                            onPressed: _saving
+                                ? null
+                                : () => _simpan(selectedLoan),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: SiataSpacing.s4),
+              Text(
+                'Histori Pembayaran',
+                style: SiataTypography.sm.copyWith(
+                  color: tokens.textMuted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: SiataSpacing.s2),
+              if (payments.isEmpty)
+                const SiataStateView(
+                  kind: SiataEmptyKind.empty,
+                  title: 'Belum ada histori pembayaran.',
+                )
+              else
+                SiataDenseTable<PembayaranRow>(
+                  columns: <SiataTableColumn<PembayaranRow>>[
+                    SiataTableColumn<PembayaranRow>(
+                      label: 'NO',
+                      text: (PembayaranRow r) => r.no,
+                      flex: 2,
+                      minWidth: 68,
+                    ),
+                    SiataTableColumn<PembayaranRow>(
+                      label: 'TANGGAL',
+                      text: (PembayaranRow r) =>
+                          fmtTgl(fromIsoDate(r.tanggal), _tglPattern),
+                      flex: 3,
+                      minWidth: 92,
+                    ),
+                    SiataTableColumn<PembayaranRow>(
                       label: 'NOTRANS',
                       text: (PembayaranRow r) => r.noTrans,
                       flex: 2,
-                      minWidth: tableColMinWidth(
-                        context,
-                        'NOTRANS',
-                        payments.map((PembayaranRow r) => r.noTrans),
-                      ),
+                      minWidth: 72,
                     ),
-                    TableColumn<PembayaranRow>(
+                    SiataTableColumn<PembayaranRow>(
                       label: 'PINJAMAN',
                       text: (PembayaranRow r) => fmtRp(r.pinjaman),
-                      compare: (PembayaranRow r) => r.pinjaman,
-                      alignRight: true,
+                      numeric: true,
                       flex: 3,
-                      minWidth: tableColMinWidth(
-                        context,
-                        'PINJAMAN',
-                        payments.map((PembayaranRow r) => fmtRp(r.pinjaman)),
-                      ),
+                      minWidth: 88,
                     ),
-                    TableColumn<PembayaranRow>(
+                    SiataTableColumn<PembayaranRow>(
                       label: 'SETORAN',
                       text: (PembayaranRow r) => fmtRp(r.setoran),
-                      compare: (PembayaranRow r) => r.setoran,
-                      alignRight: true,
+                      numeric: true,
                       flex: 3,
-                      minWidth: tableColMinWidth(
-                        context,
-                        'SETORAN',
-                        payments.map((PembayaranRow r) => fmtRp(r.setoran)),
-                      ),
+                      minWidth: 88,
                     ),
-                    TableColumn<PembayaranRow>(
+                    SiataTableColumn<PembayaranRow>(
                       label: 'SISA',
                       text: (PembayaranRow r) => fmtRp(r.sisa),
-                      compare: (PembayaranRow r) => r.sisa,
-                      alignRight: true,
+                      numeric: true,
                       flex: 3,
-                      minWidth: tableColMinWidth(
-                        context,
-                        'SISA',
-                        payments.map((PembayaranRow r) => fmtRp(r.sisa)),
-                      ),
+                      minWidth: 88,
                     ),
-                    TableColumn<PembayaranRow>(
+                    SiataTableColumn<PembayaranRow>(
                       label: 'KETERANGAN',
                       text: (PembayaranRow r) => r.keterangan,
                       flex: 3,
-                      minWidth: tableColMinWidth(
-                        context,
-                        'KETERANGAN',
-                        payments.map((PembayaranRow r) => r.keterangan),
-                      ),
+                      minWidth: 96,
                     ),
                   ],
                   rows: payments,
                 ),
-              ),
             ],
           ),
         ),

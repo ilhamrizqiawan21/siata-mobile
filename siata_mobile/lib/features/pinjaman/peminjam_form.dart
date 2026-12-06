@@ -3,10 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/db/app_database.dart';
 import '../../core/result.dart';
-import '../../core/theme/app_theme.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/design_system.dart';
 import '../../core/widgets/enter_next_form.dart';
-import '../../core/widgets/gradient_header.dart';
-import '../../core/widgets/lv_button.dart';
 import '../../core/widgets/number_field.dart';
 import '../../core/widgets/siata_dialogs.dart';
 import 'pinjaman_service.dart';
@@ -116,112 +115,103 @@ class _PeminjamFormScreenState extends ConsumerState<PeminjamFormScreen> {
     }
   }
 
-  InputDecoration _inputDeco(String label) => InputDecoration(
-    labelText: label,
-    labelStyle: const TextStyle(color: Colors.black87),
-    filled: true,
-    fillColor: Colors.white,
-  );
-
   @override
   Widget build(BuildContext context) {
-    final colors = SiataColors.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        foregroundColor: colors.foreColor,
-        flexibleSpace: const GradientHeader(height: double.infinity),
-        title: const Text('Data Peminjam'),
-      ),
+    final tokens = SiataTokens.of(context);
+    return AppScaffold(
+      title: 'Data Peminjam',
+      subtitle: 'Operasional / Pinjaman',
+      maxBodyWidth: SiataBreakpoints.formMaxWidth,
       body: SafeArea(
+        top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(SiataSpacing.s4),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           child: EnterNextForm(
             onSubmit: _save,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
+                SiataSectionCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Text(
+                        'Formulir Data Pinjaman',
+                        style: SiataTypography.base.copyWith(
+                          color: tokens.text,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: SiataSpacing.s4),
+                      NumberField(
+                        controller: _nomor,
+                        focusNode: _nomorFocus,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(labelText: 'Nomor'),
+                      ),
+                      const SizedBox(height: SiataSpacing.s3),
+                      TextField(
+                        controller: _nama,
+                        focusNode: _namaFocus,
+                        textInputAction: TextInputAction.next,
+                        style: SiataTypography.sm.copyWith(color: tokens.text),
+                        decoration: const InputDecoration(
+                          labelText: 'Nama Lengkap',
+                        ),
+                      ),
+                      const SizedBox(height: SiataSpacing.s3),
+                      TextField(
+                        controller: _jabatan,
+                        focusNode: _jabatanFocus,
+                        textInputAction: TextInputAction.next,
+                        style: SiataTypography.sm.copyWith(color: tokens.text),
+                        decoration: const InputDecoration(labelText: 'Jabatan'),
+                      ),
+                      const SizedBox(height: SiataSpacing.s3),
+                      TextField(
+                        controller: _alamat,
+                        focusNode: _alamatFocus,
+                        maxLength: 100,
+                        textInputAction: TextInputAction.next,
+                        style: SiataTypography.sm.copyWith(color: tokens.text),
+                        decoration: const InputDecoration(
+                          labelText: 'Alamat Lengkap',
+                          counterText: '',
+                        ),
+                      ),
+                      const SizedBox(height: SiataSpacing.s3),
+                      TextField(
+                        controller: _nohp,
+                        focusNode: _nohpFocus,
+                        keyboardType: TextInputType.phone,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (String _) => _save(),
+                        style: SiataTypography.sm.copyWith(color: tokens.text),
+                        decoration: const InputDecoration(
+                          labelText: 'Nomor Telp/HP',
+                        ),
+                      ),
+                    ],
                   ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFC0C0FF),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Text(
-                    'Formulir Data Pinjaman',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.black,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
                 ),
-                const SizedBox(height: 12),
-                NumberField(
-                  controller: _nomor,
-                  focusNode: _nomorFocus,
-                  textInputAction: TextInputAction.next,
-                  decoration: _inputDeco('Nomor'),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _nama,
-                  focusNode: _namaFocus,
-                  textInputAction: TextInputAction.next,
-                  style: const TextStyle(color: Colors.black),
-                  cursorColor: Colors.black,
-                  decoration: _inputDeco('Nama Lengkap'),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _jabatan,
-                  focusNode: _jabatanFocus,
-                  textInputAction: TextInputAction.next,
-                  style: const TextStyle(color: Colors.black),
-                  cursorColor: Colors.black,
-                  decoration: _inputDeco('Jabatan'),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _alamat,
-                  focusNode: _alamatFocus,
-                  maxLength: 100,
-                  textInputAction: TextInputAction.next,
-                  style: const TextStyle(color: Colors.black),
-                  cursorColor: Colors.black,
-                  decoration: _inputDeco('Alamat Lengkap')
-                      .copyWith(counterText: ''),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _nohp,
-                  focusNode: _nohpFocus,
-                  keyboardType: TextInputType.phone,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (String _) => _save(),
-                  style: const TextStyle(color: Colors.black),
-                  cursorColor: Colors.black,
-                  decoration: _inputDeco('Nomor Telp/HP'),
-                ),
-                const SizedBox(height: 20),
+                const SizedBox(height: SiataSpacing.s5),
                 Row(
                   children: <Widget>[
                     Expanded(
-                      child: LvButton(
-                        caption: 'Save',
-                        icon: Icons.save,
-                        onPressed: _save,
+                      child: SiataButton(
+                        label: 'Close',
+                        variant: SiataButtonVariant.secondary,
+                        icon: Icons.close_rounded,
+                        onPressed: () => Navigator.of(context).pop(false),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: SiataSpacing.s3),
                     Expanded(
-                      child: LvButton(
-                        caption: 'Close',
-                        icon: Icons.close,
-                        onPressed: () => Navigator.of(context).pop(false),
+                      child: SiataButton(
+                        label: 'Save',
+                        icon: Icons.save_outlined,
+                        onPressed: _save,
                       ),
                     ),
                   ],

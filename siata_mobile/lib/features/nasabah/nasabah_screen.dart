@@ -5,14 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/db/app_database.dart';
 import '../../core/format/money.dart';
 import '../../core/result.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/widgets/data_table_view.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/design_system.dart';
 import '../../core/widgets/enter_next_form.dart';
-import '../../core/widgets/gradient_header.dart';
-import '../../core/widgets/lv_button.dart';
 import '../../core/widgets/siata_dialogs.dart';
-import 'nasabah_form.dart';
 import 'excel_io.dart';
+import 'nasabah_form.dart';
 import 'nasabah_service.dart';
 
 class NasabahScreen extends ConsumerStatefulWidget {
@@ -33,9 +31,7 @@ class _NasabahScreenState extends ConsumerState<NasabahScreen> {
     );
   }
 
-  Future<void> _hapus(List<NasabahRow> rows) async {
-    final row = _selectedRow(rows);
-    if (row == null) return;
+  Future<void> _hapusRow(NasabahRow row) async {
     final ok1 = await showConfirm(
       context,
       'WARNING!',
@@ -75,6 +71,84 @@ class _NasabahScreenState extends ConsumerState<NasabahScreen> {
     }
   }
 
+  Future<void> _showDetail(NasabahRow row) async {
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext ctx) {
+        final tokens = SiataTokens.of(ctx);
+        return AlertDialog(
+          title: Text(
+            'Detail Nasabah',
+            style: SiataTypography.lg.copyWith(color: tokens.text),
+          ),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    row.nama,
+                    style: SiataTypography.xl.copyWith(color: tokens.text),
+                  ),
+                  Text(
+                    'Nomor rekening ${row.nomor}',
+                    style: SiataTypography.xs.copyWith(color: tokens.textMuted),
+                  ),
+                  const SizedBox(height: SiataSpacing.s3),
+                  SiataBalanceCard(
+                    label: 'Saldo tabungan',
+                    value: 'Rp ${fmtRp(row.saldo)}',
+                    subtitle: row.kelas.isEmpty ? null : 'Kelas ${row.kelas}',
+                  ),
+                  const SizedBox(height: SiataSpacing.s3),
+                  Text(
+                    'Alamat',
+                    style: SiataTypography.xs.copyWith(color: tokens.textMuted),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    row.alamat.isEmpty ? '-' : row.alamat,
+                    style: SiataTypography.sm.copyWith(color: tokens.text),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: <Widget>[
+            SiataButton(
+              label: 'Transaksi',
+              variant: SiataButtonVariant.secondary,
+              minHeight: SiataSizes.compactButtonHeight,
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                context.push('/tabungan');
+              },
+            ),
+            SiataButton(
+              label: 'Print',
+              variant: SiataButtonVariant.secondary,
+              minHeight: SiataSizes.compactButtonHeight,
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                context.push('/cetak/buku?nomor=${row.nomor}');
+              },
+            ),
+            SiataButton(
+              label: 'Edit',
+              minHeight: SiataSizes.compactButtonHeight,
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                _openForm(row);
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   NasabahRow? _selectedRow(List<NasabahRow> rows) {
     final i = _selectedIndex;
     if (i == null || i < 0 || i >= rows.length) return null;
@@ -89,162 +163,240 @@ class _NasabahScreenState extends ConsumerState<NasabahScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = SiataColors.of(context);
+    final tokens = SiataTokens.of(context);
     final rows = ref.watch(nasabahListProvider).value ?? <NasabahRow>[];
     final totalSaldo = rows.fold<int>(0, (int a, NasabahRow r) => a + r.saldo);
     final selected = _selectedRow(rows);
 
-    return Scaffold(
-      appBar: AppBar(
-        foregroundColor: colors.foreColor,
-        flexibleSpace: const GradientHeader(height: double.infinity),
-        title: const Text('Data Nasabah'),
-      ),
-      body: Column(
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.all(6),
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: <Widget>[
-                _btn('Tambah', Icons.add, () => _openForm()),
-                _btn(
-                  'Edit',
-                  Icons.edit,
-                  selected == null ? null : () => _openForm(selected),
+    return AppScaffold(
+      title: 'Data Nasabah',
+      subtitle: 'Operasional / Nasabah',
+      actions: <Widget>[
+        if (selected != null)
+          IconButton(
+            tooltip: 'Detail Nasabah',
+            icon: Icon(Icons.info_outline_rounded, color: tokens.primary),
+            onPressed: () => _showDetail(selected),
+          ),
+      ],
+      body: SafeArea(
+        top: false,
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints box) {
+            final toolbar = Padding(
+              padding: const EdgeInsets.fromLTRB(
+                SiataSpacing.s3,
+                SiataSpacing.s3,
+                SiataSpacing.s3,
+                SiataSpacing.s2,
+              ),
+              child: SiataSectionCard(
+                padding: const EdgeInsets.all(SiataSpacing.s2),
+                child: Wrap(
+                  spacing: SiataSpacing.s2,
+                  runSpacing: SiataSpacing.s2,
+                  children: <Widget>[
+                    _btn('Tambah', Icons.add_rounded, () => _openForm()),
+                    _btn(
+                      'Edit',
+                      Icons.edit_outlined,
+                      selected == null ? null : () => _openForm(selected),
+                    ),
+                    _btn(
+                      'Hapus',
+                      Icons.delete_outline_rounded,
+                      selected == null ? null : () => _hapusRow(selected),
+                      destructive: true,
+                    ),
+                    _btn('Cari', Icons.search_rounded, () => _cari(rows)),
+                    _btn(
+                      'Kelas',
+                      Icons.class_outlined,
+                      () => context.push('/kelas'),
+                    ),
+                    _btn(
+                      'Print',
+                      Icons.print_outlined,
+                      () => context.push('/cetak/master'),
+                    ),
+                    _btn('Repair', Icons.build_outlined, () async {
+                      await ref.read(nasabahServiceProvider).repairSaldo();
+                      if (context.mounted) {
+                        await showInfo(
+                          context,
+                          'Repair',
+                          'Saldo telah diperbaiki!',
+                        );
+                      }
+                    }),
+                    _btn(
+                      'Excel',
+                      Icons.table_view_outlined,
+                      () => _showExcelMenu(context),
+                    ),
+                  ],
                 ),
-                _btn(
-                  'Hapus',
-                  Icons.delete,
-                  selected == null ? null : () => _hapus(rows),
-                ),
-                _btn('Cari', Icons.search, () => _cari(rows)),
-                _btn('Kelas', Icons.class_, () => context.push('/kelas')),
-                _btn(
-                  'Print',
-                  Icons.print,
-                  () => showInfo(
-                    context,
-                    'Print',
-                    'Cetak identitas tersedia di fase F8.',
+              ),
+            );
+            final tableContent = rows.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(SiataSpacing.s4),
+                    child: Center(
+                      child: SiataStateView(
+                        kind: SiataEmptyKind.empty,
+                        title: 'Belum ada nasabah.',
+                        actionLabel: 'Tambah Nasabah',
+                        onAction: () => _openForm(),
+                      ),
+                    ),
+                  )
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: SiataSpacing.s3,
+                    ),
+                    child: SiataDenseTable<NasabahRow>(
+                      selectedIndex: _selectedIndex,
+                      onRowTap: (NasabahRow _, int i) =>
+                          setState(() => _selectedIndex = i),
+                      columns: <SiataTableColumn<NasabahRow>>[
+                        SiataTableColumn<NasabahRow>(
+                          label: 'NOMOR',
+                          text: (NasabahRow r) => r.nomor.toString(),
+                          flex: 2,
+                          minWidth: 64,
+                        ),
+                        SiataTableColumn<NasabahRow>(
+                          label: 'NAMA',
+                          text: (NasabahRow r) => r.nama,
+                          flex: 4,
+                          minWidth: 112,
+                        ),
+                        SiataTableColumn<NasabahRow>(
+                          label: 'KELAS',
+                          text: (NasabahRow r) => r.kelas,
+                          flex: 2,
+                          minWidth: 60,
+                        ),
+                        SiataTableColumn<NasabahRow>(
+                          label: 'ALAMAT',
+                          text: (NasabahRow r) => r.alamat,
+                          flex: 3,
+                          minWidth: 96,
+                        ),
+                        SiataTableColumn<NasabahRow>(
+                          label: 'SALDO',
+                          text: (NasabahRow r) => fmtRp(r.saldo),
+                          numeric: true,
+                          flex: 3,
+                          minWidth: 92,
+                        ),
+                      ],
+                      rows: rows,
+                    ),
+                  );
+            final navBar = Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: SiataSpacing.s3,
+                vertical: SiataSpacing.s2,
+              ),
+              child: Wrap(
+                spacing: SiataSpacing.s2,
+                runSpacing: SiataSpacing.s2,
+                alignment: WrapAlignment.center,
+                children: <Widget>[
+                  _navBtn('|<', 'Pertama', () => _moveSelection(rows, 0)),
+                  _navBtn(
+                    '<',
+                    'Sebelumnya',
+                    () => _moveSelection(rows, (_selectedIndex ?? 0) - 1),
                   ),
-                ),
-                _btn('Repair', Icons.build, () async {
-                  await ref.read(nasabahServiceProvider).repairSaldo();
-                  if (context.mounted) {
-                    await showInfo(
-                      context,
-                      'Repair',
-                      'Saldo telah diperbaiki!',
-                    );
-                  }
-                }),
-                _btn('Excel', Icons.table_view, () => _showExcelMenu(context)),
-              ],
-            ),
-          ),
-          Expanded(
-            child: DataTableView<NasabahRow>(
-              selectedIndex: _selectedIndex,
-              onRowTap: (NasabahRow _, int i) =>
-                  setState(() => _selectedIndex = i),
-              columns: <TableColumn<NasabahRow>>[
-                TableColumn<NasabahRow>(
-                  label: 'NOMOR',
-                  text: (NasabahRow r) => r.nomor.toString(),
-                  compare: (NasabahRow r) => r.nomor,
-                  flex: 2,
-                ),
-                TableColumn<NasabahRow>(
-                  label: 'NAMA',
-                  text: (NasabahRow r) => r.nama,
-                  flex: 4,
-                ),
-                TableColumn<NasabahRow>(
-                  label: 'KELAS',
-                  text: (NasabahRow r) => r.kelas,
-                  flex: 2,
-                ),
-                TableColumn<NasabahRow>(
-                  label: 'ALAMAT',
-                  text: (NasabahRow r) => r.alamat,
-                  flex: 3,
-                ),
-                TableColumn<NasabahRow>(
-                  label: 'SALDO',
-                  text: (NasabahRow r) => fmtRp(r.saldo),
-                  compare: (NasabahRow r) => r.saldo,
-                  alignRight: true,
-                  flex: 3,
-                ),
-              ],
-              rows: rows,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                _navBtn('|<', () => _moveSelection(rows, 0)),
-                const SizedBox(width: 6),
-                _navBtn(
-                  '<',
-                  () => _moveSelection(rows, (_selectedIndex ?? 0) - 1),
-                ),
-                const SizedBox(width: 6),
-                _navBtn(
-                  '>',
-                  () => _moveSelection(rows, (_selectedIndex ?? -1) + 1),
-                ),
-                const SizedBox(width: 6),
-                _navBtn('>|', () => _moveSelection(rows, rows.length - 1)),
-              ],
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Container(
-              height: 36,
-              decoration: BoxDecoration(gradient: colors.gradient()),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  _navBtn(
+                    '>',
+                    'Berikutnya',
+                    () => _moveSelection(rows, (_selectedIndex ?? -1) + 1),
+                  ),
+                  _navBtn(
+                    '>|',
+                    'Terakhir',
+                    () => _moveSelection(rows, rows.length - 1),
+                  ),
+                ],
+              ),
+            );
+            final footer = Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: tokens.card,
+                border: Border(top: BorderSide(color: tokens.border)),
+              ),
+              padding: const EdgeInsets.symmetric(
+                horizontal: SiataSpacing.s4,
+                vertical: SiataSpacing.s2 + 2,
+              ),
+              child: Wrap(
+                spacing: SiataSpacing.s4,
+                runSpacing: 4,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
                   Text(
                     'Jumlah Nasabah ${rows.length}',
-                    style: TextStyle(
-                      color: colors.foreColor,
-                      fontWeight: FontWeight.bold,
+                    style: SiataTypography.xs.copyWith(
+                      color: tokens.text,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: SiataTypography.tabularFeatures,
                     ),
                   ),
                   Text(
                     'Total Saldo Rp. ${fmtRp(totalSaldo)}',
-                    style: TextStyle(
-                      color: colors.foreColor,
-                      fontWeight: FontWeight.bold,
+                    style: SiataTypography.xs.copyWith(
+                      color: tokens.primary,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: SiataTypography.tabularFeatures,
                     ),
                   ),
                 ],
               ),
-            ),
-          ),
-        ],
+            );
+
+            final scale = MediaQuery.textScalerOf(context).scale(1.0);
+            final compact = box.maxHeight < 600 * scale;
+            if (compact) {
+              return SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[toolbar, tableContent, navBar, footer],
+                ),
+              );
+            }
+            return Column(
+              children: <Widget>[
+                toolbar,
+                Expanded(child: tableContent),
+                navBar,
+                footer,
+              ],
+            );
+          },
+        ),
       ),
     );
   }
 
-  Widget _btn(String label, IconData icon, VoidCallback? onPressed) {
-    return SizedBox(
-      width: 96,
-      child: LvButton(
-        caption: label,
-        icon: icon,
-        height: 36,
-        fontSize: 12,
-        onPressed: onPressed,
-      ),
+  Widget _btn(
+    String label,
+    IconData icon,
+    VoidCallback? onPressed, {
+    bool destructive = false,
+  }) {
+    return SiataButton(
+      label: label,
+      icon: icon,
+      variant: destructive
+          ? SiataButtonVariant.destructive
+          : SiataButtonVariant.secondary,
+      minHeight: 38,
+      onPressed: onPressed,
     );
   }
 
@@ -257,13 +409,15 @@ class _NasabahScreenState extends ConsumerState<NasabahScreen> {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               ListTile(
-                leading: const Icon(Icons.file_upload),
+                leading: const Icon(Icons.file_upload_outlined),
                 title: const Text('Import Excel'),
+                subtitle: const Text('Kolom NOMOR, NAMA, KELAS, ALAMAT, SALDO'),
                 onTap: () => Navigator.of(sheetContext).pop('import'),
               ),
               ListTile(
-                leading: const Icon(Icons.file_download),
+                leading: const Icon(Icons.file_download_outlined),
                 title: const Text('Ekspor Excel'),
+                subtitle: const Text('Sheet Rekap Saldo (.xlsx)'),
                 onTap: () => Navigator.of(sheetContext).pop('export'),
               ),
             ],
@@ -287,13 +441,13 @@ class _NasabahScreenState extends ConsumerState<NasabahScreen> {
     }
   }
 
-  Widget _navBtn(String label, VoidCallback onPressed) {
-    return SizedBox(
-      width: 48,
-      child: LvButton(
-        caption: label,
-        height: 32,
-        fontSize: 13,
+  Widget _navBtn(String label, String tooltip, VoidCallback onPressed) {
+    return Tooltip(
+      message: tooltip,
+      child: SiataButton(
+        label: label,
+        variant: SiataButtonVariant.secondary,
+        minHeight: 36,
         onPressed: onPressed,
       ),
     );
@@ -340,10 +494,16 @@ class _SearchDialogState extends State<_SearchDialog> {
         ),
       ),
       actions: <Widget>[
-        TextButton(onPressed: _submit, child: const Text('OK')),
-        TextButton(
+        SiataButton(
+          label: 'Cancel',
+          variant: SiataButtonVariant.secondary,
+          minHeight: SiataSizes.compactButtonHeight,
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+        ),
+        SiataButton(
+          label: 'OK',
+          minHeight: SiataSizes.compactButtonHeight,
+          onPressed: _submit,
         ),
       ],
     );

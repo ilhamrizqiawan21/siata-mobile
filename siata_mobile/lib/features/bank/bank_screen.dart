@@ -6,10 +6,8 @@ import '../../core/format/dates.dart';
 import '../../core/format/money.dart';
 import '../../core/prefs/print_settings.dart';
 import '../../core/result.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/widgets/data_table_view.dart';
-import '../../core/widgets/gradient_header.dart';
-import '../../core/widgets/lv_button.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/design_system.dart';
 import '../../core/widgets/money_field.dart';
 import '../../core/widgets/siata_dialogs.dart';
 import '../nasabah/excel_io.dart';
@@ -92,11 +90,13 @@ class _BankScreenState extends ConsumerState<BankScreen> {
       if (!mounted) return;
       switch (result) {
         case Err<int>(:final judul, :final pesan):
+          setState(() => _saving = false);
           await showError(context, judul, pesan);
         case Ok<int>(:final value):
           setState(() {
             _lastSavedSaldo = value;
             _showingSaldoAkhir = true;
+            _saving = false;
           });
           await showInfo(context, 'Sukses', 'Transaksi telah tersimpan!');
       }
@@ -105,253 +105,270 @@ class _BankScreenState extends ConsumerState<BankScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final colors = SiataColors.of(context);
-    final rows = ref.watch(bankListProvider).value ?? <BankRow>[];
-    final currentSaldo = rows.isEmpty ? 0 : rows.last.saldo;
-    final displaySaldo = _showingSaldoAkhir
-        ? (_lastSavedSaldo ?? currentSaldo)
-        : currentSaldo;
-
-    final topSection = Padding(
-      padding: const EdgeInsets.all(10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.black,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Future<void> _showDetail(BankRow row) async {
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext ctx) {
+        final tokens = SiataTokens.of(ctx);
+        return AlertDialog(
+          title: Text(
+            'Detail Transaksi Bank',
+            style: SiataTypography.lg.copyWith(color: tokens.text),
+          ),
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Text(
-                  _showingSaldoAkhir ? 'SALDO AKHIR' : 'SALDO',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
+                _detailRow(tokens, 'NO', '${row.no}'),
+                _detailRow(
+                  tokens,
+                  'TANGGAL',
+                  fmtTgl(fromIsoDate(row.tanggal), _tglPattern),
                 ),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      fmtRp(displaySaldo),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 24,
-                      ),
-                    ),
-                  ),
-                ),
+                _detailRow(tokens, 'KODE', row.kode),
+                _detailRow(tokens, 'SETOR', 'Rp ${fmtRp(row.setor)}'),
+                _detailRow(tokens, 'AMBIL', 'Rp ${fmtRp(row.ambil)}'),
+                _detailRow(tokens, 'SALDO', 'Rp ${fmtRp(row.saldo)}'),
               ],
             ),
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: <Widget>[
-              Expanded(
-                flex: 2,
-                child: InkWell(
-                  onTap: _pickDate,
-                  child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: 'TANGGAL',
-                      isDense: true,
-                      filled: true,
-                      fillColor: Colors.white,
-                      suffixIcon: Icon(
-                        Icons.calendar_month,
-                        color: Colors.black,
-                        size: 18,
-                      ),
-                    ),
-                    child: Text(
-                      fmtTgl(_tanggal, _tglPattern),
-                      style: const TextStyle(color: Colors.black, fontSize: 13),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 3,
-                child: DropdownButtonFormField<String>(
-                  initialValue: _kode,
-                  isExpanded: true,
-                  dropdownColor: Colors.white,
-                  style: const TextStyle(color: Colors.black, fontSize: 13),
-                  decoration: const InputDecoration(
-                    labelText: 'TRANSAKSI',
-                    isDense: true,
-                    filled: true,
-                    fillColor: Colors.white,
-                  ),
-                  items: <DropdownMenuItem<String>>[
-                    for (final item in bankKodeList)
-                      DropdownMenuItem<String>(value: item, child: Text(item)),
-                  ],
-                  onChanged: _onKodeChanged,
-                ),
-              ),
-            ],
+          actions: <Widget>[
+            SiataButton(
+              label: 'Tutup',
+              variant: SiataButtonVariant.secondary,
+              minHeight: SiataSizes.compactButtonHeight,
+              onPressed: () => Navigator.of(ctx).pop(),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _detailRow(SiataTokens tokens, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: <Widget>[
+          SizedBox(
+            width: 80,
+            child: Text(
+              label,
+              style: SiataTypography.xs.copyWith(color: tokens.textMuted),
+            ),
           ),
-          const SizedBox(height: 10),
-          MoneyField(
-            controller: _jumlahController,
-            focusNode: _jumlahFocus,
-            allowNegative: _kode == 'KOREKSI',
-            labelText: 'JUMLAH Rp',
-            textInputAction: TextInputAction.done,
-            onChanged: (int _) {
-              if (_showingSaldoAkhir) {
-                setState(() => _showingSaldoAkhir = false);
-              }
-            },
-            onSubmitted: (String _) => _simpan(),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: LvButton(
-                  caption: 'Simpan',
-                  icon: Icons.save,
-                  tooltip: 'Save',
-                  height: 40,
-                  onPressed: _saving ? null : _simpan,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: LvButton(
-                  caption: 'Excel',
-                  icon: Icons.table_view,
-                  tooltip: 'Eksport Ke Excel',
-                  height: 40,
-                  onPressed: () =>
-                      ref.read(excelServiceProvider).shareBankExcel(),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            color: const Color(0xFF800000),
-            child: const Text(
-              // TODO(spec): original FRMBANK does not show code 1 legend label; using 'Setoran' (matching KODE 'SETORAN').
-              'KODE TRANSAKSI : 1 Setoran · 2 Penarikan · 3 Bunga Bank · 4 Biaya Adm · 5 Koreksi',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: SiataTypography.sm.copyWith(
+                color: tokens.text,
+                fontWeight: FontWeight.w600,
+                fontFeatures: SiataTypography.tabularFeatures,
               ),
             ),
           ),
         ],
       ),
     );
+  }
 
-    final table = DataTableView<BankRow>(
-      columns: <TableColumn<BankRow>>[
-        TableColumn<BankRow>(
-          label: 'TANGGAL',
-          text: (BankRow r) => fmtTgl(fromIsoDate(r.tanggal), _tglPattern),
-          compare: (BankRow r) => r.tanggal,
-          flex: 3,
-          minWidth: tableColMinWidth(
-            context,
-            'TANGGAL',
-            rows.map(
-              (BankRow r) => fmtTgl(fromIsoDate(r.tanggal), _tglPattern),
-            ),
-          ),
-        ),
-        TableColumn<BankRow>(
-          label: 'KODE',
-          text: (BankRow r) => r.kode,
-          flex: 3,
-          minWidth: tableColMinWidth(
-            context,
-            'KODE',
-            rows.map((BankRow r) => r.kode),
-          ),
-        ),
-        TableColumn<BankRow>(
-          label: 'SETOR',
-          text: (BankRow r) => fmtRp(r.setor),
-          compare: (BankRow r) => r.setor,
-          alignRight: true,
-          flex: 3,
-          minWidth: tableColMinWidth(
-            context,
-            'SETOR',
-            rows.map((BankRow r) => fmtRp(r.setor)),
-          ),
-        ),
-        TableColumn<BankRow>(
-          label: 'AMBIL',
-          text: (BankRow r) => fmtRp(r.ambil),
-          compare: (BankRow r) => r.ambil,
-          alignRight: true,
-          flex: 3,
-          minWidth: tableColMinWidth(
-            context,
-            'AMBIL',
-            rows.map((BankRow r) => fmtRp(r.ambil)),
-          ),
-        ),
-        TableColumn<BankRow>(
-          label: 'SALDO',
-          text: (BankRow r) => fmtRp(r.saldo),
-          compare: (BankRow r) => r.saldo,
-          alignRight: true,
-          flex: 3,
-          minWidth: tableColMinWidth(
-            context,
-            'SALDO',
-            rows.map((BankRow r) => fmtRp(r.saldo)),
-          ),
-        ),
-      ],
-      rows: rows,
-    );
+  @override
+  Widget build(BuildContext context) {
+    final tokens = SiataTokens.of(context);
+    final rows = ref.watch(bankListProvider).value ?? <BankRow>[];
+    final currentSaldo = rows.isEmpty ? 0 : rows.last.saldo;
+    final displaySaldo = _showingSaldoAkhir
+        ? (_lastSavedSaldo ?? currentSaldo)
+        : currentSaldo;
 
-    return Scaffold(
-      appBar: AppBar(
-        foregroundColor: colors.foreColor,
-        flexibleSpace: const GradientHeader(height: double.infinity),
-        title: const Text('Transaksi Bank'),
-      ),
+    return AppScaffold(
+      title: 'Transaksi Bank',
+      subtitle: 'Operasional / Balance',
+      maxBodyWidth: 840,
       body: SafeArea(
         top: false,
-        child: LayoutBuilder(
-          builder: (BuildContext context, BoxConstraints box) {
-            if (box.maxHeight >= 500) {
-              return Column(
-                children: <Widget>[
-                  topSection,
-                  Expanded(child: table),
-                ],
-              );
-            }
-            return SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  topSection,
-                  SizedBox(height: 220, child: table),
-                ],
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.all(SiataSpacing.s4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              SiataBalanceCard(
+                label: _showingSaldoAkhir ? 'SALDO AKHIR' : 'SALDO',
+                value: fmtRp(displaySaldo),
+                subtitle: '${rows.length} transaksi bank',
+                icon: Icons.account_balance_outlined,
               ),
-            );
-          },
+              const SizedBox(height: SiataSpacing.s3),
+              SiataSectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          flex: 2,
+                          child: InkWell(
+                            onTap: _pickDate,
+                            child: InputDecorator(
+                              decoration: InputDecoration(
+                                labelText: 'TANGGAL',
+                                isDense: true,
+                                suffixIcon: Icon(
+                                  Icons.calendar_month_outlined,
+                                  color: tokens.primary,
+                                  size: 18,
+                                ),
+                              ),
+                              child: Text(
+                                fmtTgl(_tanggal, _tglPattern),
+                                style: SiataTypography.sm.copyWith(
+                                  color: tokens.text,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: SiataSpacing.s2),
+                        Expanded(
+                          flex: 3,
+                          child: DropdownButtonFormField<String>(
+                            initialValue: _kode,
+                            isExpanded: true,
+                            style: SiataTypography.sm.copyWith(
+                              color: tokens.text,
+                            ),
+                            decoration: const InputDecoration(
+                              labelText: 'TRANSAKSI',
+                              isDense: true,
+                            ),
+                            items: <DropdownMenuItem<String>>[
+                              for (final item in bankKodeList)
+                                DropdownMenuItem<String>(
+                                  value: item,
+                                  child: Text(item),
+                                ),
+                            ],
+                            onChanged: _onKodeChanged,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: SiataSpacing.s3),
+                    MoneyField(
+                      controller: _jumlahController,
+                      focusNode: _jumlahFocus,
+                      allowNegative: _kode == 'KOREKSI',
+                      labelText: 'JUMLAH Rp',
+                      textInputAction: TextInputAction.done,
+                      onChanged: (int _) {
+                        if (_showingSaldoAkhir) {
+                          setState(() => _showingSaldoAkhir = false);
+                        }
+                      },
+                      onSubmitted: (String _) => _simpan(),
+                    ),
+                    const SizedBox(height: SiataSpacing.s3),
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Tooltip(
+                            message: 'Save',
+                            child: SiataButton(
+                              label: 'Simpan',
+                              icon: Icons.save_outlined,
+                              loading: _saving,
+                              onPressed: _saving ? null : _simpan,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: SiataSpacing.s2),
+                        Expanded(
+                          child: Tooltip(
+                            message: 'Eksport Ke Excel',
+                            child: SiataButton(
+                              label: 'Excel',
+                              variant: SiataButtonVariant.secondary,
+                              icon: Icons.table_view_outlined,
+                              onPressed: () => ref
+                                  .read(excelServiceProvider)
+                                  .shareBankExcel(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: SiataSpacing.s3),
+                    Text(
+                      // TODO(spec): original FRMBANK does not show code 1 legend label; using 'Setoran' (matching KODE 'SETORAN').
+                      'KODE TRANSAKSI : 1 Setoran · 2 Penarikan · 3 Bunga Bank · 4 Biaya Adm · 5 Koreksi',
+                      style: SiataTypography.xs.copyWith(
+                        color: tokens.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: SiataSpacing.s4),
+              Text(
+                'Riwayat Bank',
+                style: SiataTypography.sm.copyWith(
+                  color: tokens.textMuted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: SiataSpacing.s2),
+              if (rows.isEmpty)
+                const SiataStateView(
+                  kind: SiataEmptyKind.empty,
+                  title: 'Belum ada transaksi bank.',
+                )
+              else
+                SiataDenseTable<BankRow>(
+                  onRowTap: (BankRow row, int _) => _showDetail(row),
+                  columns: <SiataTableColumn<BankRow>>[
+                    SiataTableColumn<BankRow>(
+                      label: 'TANGGAL',
+                      text: (BankRow r) =>
+                          fmtTgl(fromIsoDate(r.tanggal), _tglPattern),
+                      flex: 3,
+                      minWidth: 92,
+                    ),
+                    SiataTableColumn<BankRow>(
+                      label: 'KODE',
+                      text: (BankRow r) => r.kode,
+                      flex: 3,
+                      minWidth: 96,
+                    ),
+                    SiataTableColumn<BankRow>(
+                      label: 'SETOR',
+                      text: (BankRow r) => fmtRp(r.setor),
+                      numeric: true,
+                      flex: 3,
+                      minWidth: 80,
+                    ),
+                    SiataTableColumn<BankRow>(
+                      label: 'AMBIL',
+                      text: (BankRow r) => fmtRp(r.ambil),
+                      numeric: true,
+                      flex: 3,
+                      minWidth: 80,
+                    ),
+                    SiataTableColumn<BankRow>(
+                      label: 'SALDO',
+                      text: (BankRow r) => fmtRp(r.saldo),
+                      numeric: true,
+                      flex: 3,
+                      minWidth: 88,
+                    ),
+                  ],
+                  rows: rows,
+                ),
+            ],
+          ),
         ),
       ),
     );

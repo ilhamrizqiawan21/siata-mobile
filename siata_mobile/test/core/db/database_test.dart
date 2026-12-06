@@ -81,7 +81,7 @@ void main() {
     final admin = await db.settingDao.byId('ADMIN');
     expect(admin, isNotNull);
     expect(admin!.adm, 5);
-    expect(admin.skin, 'Aura-7');
+    expect(admin.skin, 'Garuda');
     expect(admin.instansi, 'SIATA');
     expect(admin.animasi, 3);
     expect(

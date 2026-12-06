@@ -40,57 +40,82 @@ Future<ProviderContainer> _pumpHome(
 }
 
 void main() {
-  test('menu has exactly 23 buttons', () {
-    final n = menuTabs.fold<int>(
-      0,
-      (a, t) => a + t.categories.fold<int>(0, (b, c) => b + c.items.length),
-    );
-    expect(n, 23);
+  test('allLegacyMenuItems has all 23 legacy entries', () {
+    expect(allLegacyMenuItems.length, 23);
   });
 
-  testWidgets('every tab shows its buttons with exact labels', (tester) async {
+  testWidgets('bottom nav switches between all 5 tabs and Menu has 23 items', (
+    WidgetTester tester,
+  ) async {
     await _pumpHome(tester);
-    expect(find.text('SIATA [SIATA Garuda]'), findsOneWidget);
-    for (final tab in menuTabs) {
-      await tester.tap(find.widgetWithText(Tab, tab.title));
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pump(const Duration(milliseconds: 400));
-      for (final cat in tab.categories) {
-        expect(find.text(cat.title), findsWidgets, reason: cat.title);
-        for (final item in cat.items) {
-          expect(find.text(item.label), findsWidgets, reason: item.label);
-        }
+
+    expect(find.text('SIATA Garuda'), findsOneWidget);
+    expect(find.text('Teller: Ani'), findsOneWidget);
+    expect(find.text('Total tabungan'), findsOneWidget);
+
+    for (final tab in const <String>[
+      'Beranda',
+      'Tabungan',
+      'Nasabah',
+      'Laporan',
+      'Menu',
+    ]) {
+      expect(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text(tab),
+        ),
+        findsOneWidget,
+      );
+    }
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Menu'),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    for (final cat in menuCategories) {
+      await tester.ensureVisible(find.text(cat.title).last);
+      expect(find.text(cat.title), findsWidgets, reason: cat.title);
+      for (final item in cat.items) {
+        await tester.ensureVisible(find.text(item.label).last);
+        expect(find.text(item.label), findsWidgets, reason: item.label);
       }
     }
   });
 
-  testWidgets('long press shows exact tooltip', (tester) async {
+  testWidgets('last tab is remembered in SharedPreferences MENU key', (
+    WidgetTester tester,
+  ) async {
     await _pumpHome(tester);
-    await tester.longPress(find.text('Nasabah'));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Tambah Nasabah & Kelas'), findsOneWidget);
-  });
-
-  testWidgets('last tab is remembered', (tester) async {
-    await _pumpHome(tester);
-    await tester.tap(find.widgetWithText(Tab, 'Tools'));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('Menu'),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getInt('MENU'), 3);
+    expect(prefs.getInt('MENU'), 4);
   });
 
-  testWidgets('stored tab index is restored', (tester) async {
-    await _pumpHome(tester, prefs: <String, Object>{'MENU': 3});
+  testWidgets('stored tab index is restored', (WidgetTester tester) async {
+    await _pumpHome(tester, prefs: <String, Object>{'MENU': 4});
     expect(find.text('Master Buku'), findsOneWidget);
   });
 
-  testWidgets('calculator opens and computes', (tester) async {
-    await _pumpHome(tester, prefs: <String, Object>{'MENU': 3});
-    await tester.tap(find.text('Calculator'));
+  testWidgets('calculator opens from Menu and computes', (
+    WidgetTester tester,
+  ) async {
+    await _pumpHome(tester, prefs: <String, Object>{'MENU': 4});
+    await tester.ensureVisible(find.text('Calculator').last);
+    await tester.tap(find.text('Calculator').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     for (final k in <String>['2', '+', '3', '=']) {

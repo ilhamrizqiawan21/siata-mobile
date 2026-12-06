@@ -3,9 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/db/app_database.dart';
 import '../../core/result.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/widgets/gradient_header.dart';
-import '../../core/widgets/lv_button.dart';
+import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/design_system.dart';
 import '../../core/widgets/number_field.dart';
 import '../../core/widgets/siata_dialogs.dart';
 import '../nasabah/nasabah_service.dart';
@@ -55,8 +54,10 @@ class _RekapSiswaScreenState extends ConsumerState<RekapSiswaScreen> {
       if (!mounted) return;
       switch (res) {
         case Err<RekapTabunganModel>(:final judul, :final pesan):
+          setState(() => _loading = false);
           await showError(context, judul, pesan);
         case Ok<RekapTabunganModel>(:final value):
+          setState(() => _loading = false);
           await Navigator.of(context).push<void>(
             MaterialPageRoute<void>(
               builder: (BuildContext _) => ReportPreviewScreen(
@@ -72,7 +73,7 @@ class _RekapSiswaScreenState extends ConsumerState<RekapSiswaScreen> {
     }
   }
 
-  Widget _infoBox(String label, String value) => Padding(
+  Widget _infoBox(SiataTokens tokens, String label, String value) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
     child: Row(
       children: <Widget>[
@@ -80,24 +81,23 @@ class _RekapSiswaScreenState extends ConsumerState<RekapSiswaScreen> {
           width: 72,
           child: Text(
             label,
-            style: const TextStyle(color: Colors.white, fontSize: 13),
+            style: SiataTypography.xs.copyWith(color: tokens.textMuted),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: SiataSpacing.s2),
         Expanded(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFFFC0),
-              border: Border.all(color: Colors.black38),
-              borderRadius: BorderRadius.circular(4),
+              color: tokens.cardSubtle,
+              border: Border.all(color: tokens.border),
+              borderRadius: BorderRadius.circular(SiataRadius.control),
             ),
             child: Text(
               value,
-              style: const TextStyle(
-                color: Colors.black,
+              style: SiataTypography.sm.copyWith(
+                color: tokens.text,
                 fontWeight: FontWeight.w600,
-                fontSize: 13,
               ),
             ),
           ),
@@ -108,7 +108,7 @@ class _RekapSiswaScreenState extends ConsumerState<RekapSiswaScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = SiataColors.of(context);
+    final tokens = SiataTokens.of(context);
     final allNasabah = ref.watch(nasabahListProvider).value ?? <NasabahRow>[];
     NasabahRow? matched;
     for (final n in allNasabah) {
@@ -119,94 +119,77 @@ class _RekapSiswaScreenState extends ConsumerState<RekapSiswaScreen> {
     }
     final dropdownValue = matched?.nomor;
 
-    return Scaffold(
-      appBar: AppBar(
-        foregroundColor: colors.foreColor,
-        flexibleSpace: const GradientHeader(height: double.infinity),
-        // TODO(spec): FRMSISWA form caption is inside binary resource; menu label used.
-        title: const Text('Laporan Transaksi Pernasabah'),
-      ),
+    // TODO(spec): FRMSISWA form caption is inside binary resource; menu label used.
+    return AppScaffold(
+      title: 'Laporan Transaksi Pernasabah',
+      subtitle: 'Operasional / Laporan',
+      maxBodyWidth: 480,
       body: SafeArea(
         top: false,
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Card(
-                color: colors.bgColor.withValues(alpha: 0.92),
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(SiataSpacing.s4),
+            child: SiataSectionCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  NumberField(
+                    controller: _nomorController,
+                    focusNode: _nomorFocus,
+                    textInputAction: TextInputAction.done,
+                    onChanged: _onNomorChanged,
+                    onSubmitted: (String _) => _submit(),
+                    decoration: const InputDecoration(
+                      labelText: 'Nomor',
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: SiataSpacing.s3),
+                  DropdownButtonFormField<int>(
+                    key: ValueKey<int?>(dropdownValue),
+                    initialValue: dropdownValue,
+                    isExpanded: true,
+                    style: SiataTypography.sm.copyWith(color: tokens.text),
+                    decoration: const InputDecoration(
+                      labelText: 'Pilih Nasabah',
+                      isDense: true,
+                    ),
+                    items: <DropdownMenuItem<int>>[
+                      for (final n in allNasabah)
+                        DropdownMenuItem<int>(
+                          value: n.nomor,
+                          child: Text('${n.nomor} - ${n.nama}'),
+                        ),
+                    ],
+                    onChanged: _onDropdownChanged,
+                  ),
+                  const SizedBox(height: SiataSpacing.s3),
+                  _infoBox(tokens, 'Nama', matched?.nama ?? '-'),
+                  _infoBox(tokens, 'Kelas', matched?.kelas ?? '-'),
+                  const SizedBox(height: SiataSpacing.s4),
+                  Row(
                     children: <Widget>[
-                      NumberField(
-                        controller: _nomorController,
-                        focusNode: _nomorFocus,
-                        textInputAction: TextInputAction.done,
-                        onChanged: _onNomorChanged,
-                        onSubmitted: (String _) => _submit(),
-                        decoration: const InputDecoration(
-                          labelText: 'Nomor',
-                          labelStyle: TextStyle(color: Colors.black87),
-                          isDense: true,
-                          filled: true,
-                          fillColor: Colors.white,
+                      Expanded(
+                        child: SiataButton(
+                          label: 'Cancel',
+                          variant: SiataButtonVariant.secondary,
+                          icon: Icons.close_rounded,
+                          onPressed: () => Navigator.of(context).pop(),
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      DropdownButtonFormField<int>(
-                        key: ValueKey<int?>(dropdownValue),
-                        initialValue: dropdownValue,
-                        isExpanded: true,
-                        dropdownColor: Colors.white,
-                        style: const TextStyle(
-                          color: Colors.black,
-                          fontSize: 14,
+                      const SizedBox(width: SiataSpacing.s3),
+                      Expanded(
+                        child: SiataButton(
+                          label: _loading ? 'Memproses...' : 'OK',
+                          icon: Icons.check_rounded,
+                          loading: _loading,
+                          onPressed: _loading ? null : _submit,
                         ),
-                        decoration: const InputDecoration(
-                          labelText: 'Pilih Nasabah',
-                          labelStyle: TextStyle(color: Colors.black87),
-                          isDense: true,
-                          filled: true,
-                          fillColor: Colors.white,
-                        ),
-                        items: <DropdownMenuItem<int>>[
-                          for (final n in allNasabah)
-                            DropdownMenuItem<int>(
-                              value: n.nomor,
-                              child: Text('${n.nomor} - ${n.nama}'),
-                            ),
-                        ],
-                        onChanged: _onDropdownChanged,
-                      ),
-                      const SizedBox(height: 12),
-                      _infoBox('Nama', matched?.nama ?? '-'),
-                      _infoBox('Kelas', matched?.kelas ?? '-'),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: LvButton(
-                              caption: _loading ? 'Memproses...' : 'OK',
-                              icon: Icons.check,
-                              onPressed: _loading ? null : _submit,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: LvButton(
-                              caption: 'Cancel',
-                              icon: Icons.close,
-                              onPressed: () => Navigator.of(context).pop(),
-                            ),
-                          ),
-                        ],
                       ),
                     ],
                   ),
-                ),
+                ],
               ),
             ),
           ),
