@@ -111,11 +111,11 @@ class _HomeShellState extends ConsumerState<HomeShell>
                               1,
                               0,
                               0,
-                              0.2126,
-                              0.7152,
-                              0.0722,
+                              0.2126 * 4,
+                              0.7152 * 4,
+                              0.0722 * 4,
                               0,
-                              0,
+                              -1.15 * 255,
                             ]),
                             child: _logo(row?.logo ?? '', w),
                           ),
@@ -141,13 +141,17 @@ class _HomeShellState extends ConsumerState<HomeShell>
 
   Widget _logo(String path, double width) {
     if (path.isNotEmpty && File(path).existsSync()) {
-      return Image.file(File(path), width: width);
+      return Image.file(File(path), width: width, fit: BoxFit.fitWidth);
     }
-    return Image.asset(
-      'assets/images/LOGO SIATA.jpg',
-      width: width,
-      errorBuilder: (BuildContext c, Object e, StackTrace? s) =>
-          const SizedBox.shrink(),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(width * 0.14),
+      child: Image.asset(
+        'assets/images/LOGO SIATA.jpg',
+        width: width,
+        fit: BoxFit.fitWidth,
+        errorBuilder: (BuildContext c, Object e, StackTrace? s) =>
+            const SizedBox.shrink(),
+      ),
     );
   }
 }
@@ -272,8 +276,8 @@ class _MarqueeState extends State<_Marquee>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 8),
-  )..repeat();
+    duration: const Duration(seconds: 6),
+  )..repeat(reverse: true);
 
   @override
   void dispose() {
@@ -286,27 +290,33 @@ class _MarqueeState extends State<_Marquee>
     final painter = TextPainter(
       text: TextSpan(text: widget.text, style: widget.style),
       textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
     )..layout();
-    final textW = painter.width;
+    final textW = painter.width + 24;
     return ClipRect(
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints box) {
+          final travel = (box.maxWidth - textW).clamp(0.0, double.infinity);
           return AnimatedBuilder(
             animation: _c,
             builder: (BuildContext context, Widget? child) {
-              final dx = box.maxWidth - _c.value * (box.maxWidth + textW);
+              final dx = _c.value * travel;
               return Stack(
                 children: <Widget>[
                   Positioned(
                     left: dx,
                     top: 0,
                     bottom: 0,
-                    width: textW + 1,
-                    child: Center(
-                      child: Text(
-                        widget.text,
-                        style: widget.style,
-                        softWrap: false,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          widget.text,
+                          style: widget.style,
+                          softWrap: false,
+                        ),
                       ),
                     ),
                   ),

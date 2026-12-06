@@ -5,19 +5,19 @@ import 'package:material_ui/material_ui.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/splash_screen.dart';
 import '../features/auth/teller_screen.dart';
+import '../features/bank/bank_screen.dart';
+import '../features/grafik/grafik_screen.dart';
 import '../features/home/home_shell.dart';
 import '../features/home/placeholder_screen.dart';
 import '../features/nasabah/kelas_screen.dart';
 import '../features/nasabah/nasabah_form.dart';
 import '../features/nasabah/nasabah_screen.dart';
+import '../features/neraca/neraca_screen.dart';
 import '../features/tabungan/transaksi_screen.dart';
 import 'session.dart';
 
 // Screens built in later phases (ARCHITECTURE §8) show a placeholder for now.
 const Map<String, String> _placeholderRoutes = <String, String>{
-  '/bank': 'Transaksi Bank',
-  '/neraca': 'Neraca Keuangan',
-  '/grafik': 'Grafik Saldo Nasabah',
   '/peminjam': 'Data Peminjam',
   '/peminjam/form': 'Form Peminjam',
   '/pinjaman': 'Transaksi Pinjaman',
@@ -93,6 +93,18 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
       GoRoute(
         path: '/tabungan',
         builder: (BuildContext c, GoRouterState s) => const TransaksiScreen(),
+      ),
+      GoRoute(
+        path: '/bank',
+        builder: (BuildContext c, GoRouterState s) => const BankScreen(),
+      ),
+      GoRoute(
+        path: '/neraca',
+        builder: (BuildContext c, GoRouterState s) => const NeracaScreen(),
+      ),
+      GoRoute(
+        path: '/grafik',
+        builder: (BuildContext c, GoRouterState s) => const GrafikScreen(),
       ),
       for (final MapEntry<String, String> e in _placeholderRoutes.entries)
         GoRoute(

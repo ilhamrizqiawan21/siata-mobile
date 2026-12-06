@@ -842,14 +842,16 @@ class _TransaksiScreenState extends ConsumerState<TransaksiScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         GradientHeader(
-          height: 36,
-          child: Row(
+          height: 46,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Expanded(
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
                 child: Text(
                   'LAPORAN TRANSAKSI TANGGAL : ${fmtTglPanjang(_tanggal)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: colors.foreColor,
                     fontWeight: FontWeight.bold,
@@ -857,13 +859,15 @@ class _TransaksiScreenState extends ConsumerState<TransaksiScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Text(
-                'J A M $timeStr',
-                style: TextStyle(
-                  color: colors.foreColor,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  'J A M $timeStr',
+                  style: TextStyle(
+                    color: colors.foreColor,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 11,
+                  ),
                 ),
               ),
             ],
@@ -989,26 +993,15 @@ class _TransaksiScreenState extends ConsumerState<TransaksiScreen> {
         Container(
           color: const Color(0xFFE0E0E0),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          child: Row(
             children: <Widget>[
-              const Text(
-                'Jumlah Transaksi',
-                style: TextStyle(color: Colors.black, fontSize: 12),
+              Expanded(
+                child: _dailyFooterCol('Jumlah Transaksi', fmtRp(rows.length)),
               ),
-              _yellowBox(fmtRp(rows.length)),
-              const Text(
-                'Jumlah Setor',
-                style: TextStyle(color: Colors.black, fontSize: 12),
-              ),
-              _yellowBox(fmtRp(sumSetor)),
-              const Text(
-                'Jumlah Ambil',
-                style: TextStyle(color: Colors.black, fontSize: 12),
-              ),
-              _yellowBox(fmtRp(sumAmbil)),
+              const SizedBox(width: 6),
+              Expanded(child: _dailyFooterCol('Jumlah Setor', fmtRp(sumSetor))),
+              const SizedBox(width: 6),
+              Expanded(child: _dailyFooterCol('Jumlah Ambil', fmtRp(sumAmbil))),
             ],
           ),
         ),
@@ -1050,6 +1043,41 @@ class _TransaksiScreenState extends ConsumerState<TransaksiScreen> {
   }
 
   String _two(int n) => n.toString().padLeft(2, '0');
+
+  Widget _dailyFooterCol(String label, String value) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            style: const TextStyle(color: Colors.black, fontSize: 11),
+          ),
+        ),
+        const SizedBox(height: 2),
+        SizedBox(
+          width: double.infinity,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            color: const Color(0xFFFFFF80),
+            alignment: Alignment.center,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                style: const TextStyle(
+                  color: Colors.black,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _yellowBox(String text) {
     return Container(

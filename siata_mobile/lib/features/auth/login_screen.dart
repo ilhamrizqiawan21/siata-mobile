@@ -183,9 +183,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                           at(
                             3600,
-                            1800,
+                            1760,
                             2055,
-                            375,
+                            360,
                             _field(
                               controller: _user,
                               focus: _userFocus,
@@ -312,30 +312,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }) {
     return Tooltip(
       message: tip,
-      child: ColoredBox(
-        color: Colors.white,
-        child: Align(
-          alignment: Alignment.center,
-          child: EnterSubmitShortcut(
-            onEnter: () => onSubmitted(controller.text),
-            child: TextField(
-              controller: controller,
-              focusNode: focus,
-              obscureText: obscure,
-              textInputAction: action,
-              onSubmitted: onSubmitted,
-              style: TextStyle(color: Colors.black, fontSize: font),
-              cursorColor: Colors.black,
-              decoration: const InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                disabledBorder: InputBorder.none,
-                errorBorder: InputBorder.none,
-                focusedErrorBorder: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(horizontal: 4),
-              ),
+      child: Align(
+        alignment: Alignment.center,
+        child: EnterSubmitShortcut(
+          onEnter: () => onSubmitted(controller.text),
+          child: TextField(
+            controller: controller,
+            focusNode: focus,
+            obscureText: obscure,
+            textInputAction: action,
+            onSubmitted: onSubmitted,
+            style: TextStyle(color: Colors.black, fontSize: font),
+            cursorColor: Colors.black,
+            decoration: const InputDecoration(
+              isDense: true,
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
+              errorBorder: InputBorder.none,
+              focusedErrorBorder: InputBorder.none,
+              contentPadding: EdgeInsets.symmetric(horizontal: 4),
             ),
           ),
         ),
