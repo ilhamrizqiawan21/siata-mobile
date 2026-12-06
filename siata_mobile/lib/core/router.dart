@@ -6,6 +6,10 @@ import '../features/auth/login_screen.dart';
 import '../features/auth/splash_screen.dart';
 import '../features/auth/teller_screen.dart';
 import '../features/bank/bank_screen.dart';
+import '../features/cetak/master_buku_screen.dart';
+import '../features/cetak/print_buku_screen.dart';
+import '../features/cetak/setting_print_screen.dart';
+import '../features/cetak/struk_screen.dart';
 import '../features/grafik/grafik_screen.dart';
 import '../features/home/home_shell.dart';
 import '../features/home/placeholder_screen.dart';
@@ -26,10 +30,6 @@ import 'session.dart';
 
 // Screens built in later phases (ARCHITECTURE §8) show a placeholder for now.
 const Map<String, String> _placeholderRoutes = <String, String>{
-  '/cetak/buku': 'Cetak Buku',
-  '/cetak/master': 'Master Buku',
-  '/cetak/struk': 'Struk',
-  '/setting-print': 'Setting Print',
   '/pengaturan': 'Pengaturan',
   '/tema': 'Thema',
   '/backup': 'Backup Restore',
@@ -148,6 +148,28 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
       GoRoute(
         path: '/laporan/pinjaman',
         builder: (BuildContext c, GoRouterState s) => const LapPinjamanScreen(),
+      ),
+      GoRoute(
+        path: '/cetak/buku',
+        builder: (BuildContext c, GoRouterState s) => PrintBukuScreen(
+          initialNomor: int.tryParse(s.uri.queryParameters['nomor'] ?? ''),
+        ),
+      ),
+      GoRoute(
+        path: '/cetak/master',
+        builder: (BuildContext c, GoRouterState s) => const MasterBukuScreen(),
+      ),
+      GoRoute(
+        path: '/cetak/struk',
+        builder: (BuildContext c, GoRouterState s) => StrukScreen(
+          initialNomor: int.tryParse(s.uri.queryParameters['nomor'] ?? ''),
+          initialUrut: s.uri.queryParameters['urut'],
+        ),
+      ),
+      GoRoute(
+        path: '/setting-print',
+        builder: (BuildContext c, GoRouterState s) =>
+            const SettingPrintScreen(),
       ),
       for (final MapEntry<String, String> e in _placeholderRoutes.entries)
         GoRoute(

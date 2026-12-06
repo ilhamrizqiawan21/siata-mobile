@@ -250,6 +250,23 @@ class _TransaksiScreenState extends ConsumerState<TransaksiScreen> {
           _nomorFocus.requestFocus();
           if (_printKeBuku) {
             await context.push('/cetak/buku?nomor=$nomor');
+          } else {
+            // TODO(spec): FRMTRANSAKSI includes a 'Cetak Struk' button;
+            // procedures.txt has no post-save struk prompt, so offer it via a
+            // non-blocking SnackBar when not printing directly to book.
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: const Text('Cetak struk transaksi?'),
+                action: SnackBarAction(
+                  label: 'Cetak Struk',
+                  onPressed: () {
+                    if (mounted) {
+                      context.push('/cetak/struk?nomor=$nomor');
+                    }
+                  },
+                ),
+              ),
+            );
           }
       }
     } finally {
@@ -400,6 +417,13 @@ class _TransaksiScreenState extends ConsumerState<TransaksiScreen> {
           'Cetak Buku',
           () => context.push(
             '/cetak/buku${nomor != null ? '?nomor=$nomor' : ''}',
+          ),
+        ),
+        _toolbarAction(
+          Icons.receipt_long,
+          'Cetak Struk',
+          () => context.push(
+            '/cetak/struk${nomor != null ? '?nomor=$nomor' : ''}',
           ),
         ),
         _toolbarAction(
