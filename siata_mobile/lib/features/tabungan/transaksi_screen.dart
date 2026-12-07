@@ -12,6 +12,7 @@ import '../../core/result.dart';
 import '../../core/session.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/adaptive_fill_layout.dart';
 import '../../core/widgets/design_system.dart';
 import '../../core/widgets/money_field.dart';
 import '../../core/widgets/number_field.dart';
@@ -1110,20 +1111,10 @@ class _TransaksiScreenState extends ConsumerState<TransaksiScreen> {
                   ),
                 ),
               );
-        if (box.maxHeight < 420) {
-          return SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[headerCard, tableArea],
-            ),
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            headerCard,
-            Expanded(child: tableArea),
-          ],
+        return AdaptiveFillLayout(
+          compactBelow: 420,
+          header: headerCard,
+          body: tableArea,
         );
       },
     );
@@ -1336,21 +1327,11 @@ class _TransaksiScreenState extends ConsumerState<TransaksiScreen> {
             ],
           ),
         );
-        if (box.maxHeight < 420) {
-          return SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[headerCard, tableArea, footer],
-            ),
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            headerCard,
-            Expanded(child: tableArea),
-            footer,
-          ],
+        return AdaptiveFillLayout(
+          compactBelow: 420,
+          header: headerCard,
+          body: tableArea,
+          footer: footer,
         );
       },
     );

@@ -6,6 +6,7 @@ import '../../core/db/app_database.dart';
 import '../../core/format/money.dart';
 import '../../core/result.dart';
 import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/adaptive_fill_layout.dart';
 import '../../core/widgets/design_system.dart';
 import '../../core/widgets/siata_dialogs.dart';
 import '../nasabah/excel_io.dart';
@@ -493,21 +494,11 @@ class _PeminjamListScreenState extends ConsumerState<PeminjamListScreen> {
                 ],
               ),
             );
-            final scale = MediaQuery.textScalerOf(context).scale(1.0);
-            if (box.maxHeight < 480 * scale) {
-              return SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[headerCard, tableArea, footer],
-                ),
-              );
-            }
-            return Column(
-              children: <Widget>[
-                headerCard,
-                Expanded(child: tableArea),
-                footer,
-              ],
+            return AdaptiveFillLayout(
+              compactBelow: 480,
+              header: headerCard,
+              body: tableArea,
+              footer: footer,
             );
           },
         ),

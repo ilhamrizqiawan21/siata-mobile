@@ -32,6 +32,20 @@ bool _isValidPdf(Uint8List bytes) {
 /// Extracts readable text from PDF content streams (inflating FlateDecode)
 /// and joins `[(word)]TJ` tokens with spaces.
 String _extractPdfText(Uint8List bytes) {
+  return RegExp(r'\[\(([^)]*)\)\]TJ')
+      .allMatches(_rawPdfStreams(bytes))
+      .map((Match m) => m.group(1) ?? '')
+      .join(' ');
+}
+
+/// Font sizes set with `Tf` in the PDF content streams.
+Set<double> _pdfFontSizes(Uint8List bytes) =>
+    RegExp(r'/\S+ ([\d.]+) Tf')
+        .allMatches(_rawPdfStreams(bytes))
+        .map((Match m) => double.parse(m.group(1)!))
+        .toSet();
+
+String _rawPdfStreams(Uint8List bytes) {
   final rawStreamText = StringBuffer();
   final raw = latin1.decode(bytes);
   var idx = 0;
@@ -50,10 +64,7 @@ String _extractPdfText(Uint8List bytes) {
     }
     idx = end + '\nendstream'.length;
   }
-  return RegExp(r'\[\(([^)]*)\)\]TJ')
-      .allMatches(rawStreamText.toString())
-      .map((Match m) => m.group(1) ?? '')
-      .join(' ');
+  return rawStreamText.toString();
 }
 
 Future<AppDatabase> _createTestDb() async {
@@ -173,6 +184,26 @@ void main() {
         expect(customSettings.k5 * charW, closeTo(177.6, 0.01));
         expect(customSettings.k6 * charW, closeTo(249.6, 0.01));
         expect(customSettings.k7 * charW, closeTo(336.0, 0.01));
+
+        // Regression: SIZE must change the printed glyph size. The page and
+        // the K/M grid stay fixed; a page that scaled with the font made every
+        // size look identical once fitted to the paper or the preview.
+        expect(_pdfFontSizes(bytes), <double>{8});
+        final bigModel = PrintBukuModel(
+          nasabah: model.nasabah,
+          settings: customSettings.copyWith(size: 14),
+          rows: model.rows,
+        );
+        final bigBytes = await buildPrintBukuPdf(
+          bigModel,
+          fonts: ReportFonts.builtIn(),
+        );
+        expect(_pdfFontSizes(bigBytes), <double>{14});
+        expect(_extractPdfText(bigBytes), contains('150.000'));
+        final page8 = printBukuPageFormat(customSettings, maxLine: 5);
+        final page14 = printBukuPageFormat(bigModel.settings, maxLine: 5);
+        expect(page14.width, page8.width);
+        expect(page14.height, page8.height);
       },
     );
 

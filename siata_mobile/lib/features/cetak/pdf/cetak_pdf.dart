@@ -15,6 +15,25 @@ import '../cetak_service.dart';
 const double _courierCharWidthFactor = 0.6;
 const double _lineHeightFactor = 1.45;
 
+/// Column (`K1..K7`, `M1`) and row (`M0`, line number) positions are laid on
+/// a fixed grid measured at the default font size, so the page always has the
+/// same physical size. Only the glyphs follow `SIZE`: if the grid scaled with
+/// the font, the page would scale too and a fit-to-page print or preview would
+/// show every size identically.
+const double _gridFontSize = 8;
+const double _gridCharW = _gridFontSize * _courierCharWidthFactor;
+const double _gridLineH = _gridFontSize * _lineHeightFactor;
+
+/// Page format of the passbook PDF; independent of `SIZE`.
+PdfPageFormat printBukuPageFormat(PrintSettings s, {int maxLine = 0}) {
+  final maxCol = math.max(s.m2, s.k7 + 10);
+  final lastLine = math.max(s.m2, maxLine);
+  return PdfPageFormat(
+    (s.m1 + maxCol) * _gridCharW,
+    (s.m0 + lastLine + 4) * _gridLineH,
+  );
+}
+
 /// Generates the passbook transaction PDF (`PrintBuku`) using monospace
 /// coordinates `M0`, `M1`, `M2`, `K1..K7`, and `SIZE` from [PrintSettings].
 Future<Uint8List> buildPrintBukuPdf(
@@ -24,84 +43,60 @@ Future<Uint8List> buildPrintBukuPdf(
   final f = fonts ?? await ReportFonts.load();
   final s = model.settings;
   final fontSize = s.size.clamp(2, 20).toDouble();
-  final charW = fontSize * _courierCharWidthFactor;
-  final lineH = fontSize * _lineHeightFactor;
 
-  final maxCol = math.max(s.m2, s.k7 + 10);
-  final pageW = (s.m1 + maxCol) * charW;
   final maxLine = model.rows.fold<int>(
-    s.m2,
+    0,
     (int prev, BukuTabunganRow r) => math.max(prev, r.lineNumber),
   );
-  final pageH = (s.m0 + maxLine + 4) * lineH;
+  final pageFormat = printBukuPageFormat(s, maxLine: maxLine);
+  final pageW = pageFormat.width;
 
   final doc = pw.Document();
   final style = pw.TextStyle(font: f.monoRegular, fontSize: fontSize);
 
-  double colX(int col) => (s.m1 + col) * charW;
-  double rightBoxWidth(int startCol, int nextCol) {
+  double colX(int col) => (s.m1 + col) * _gridCharW;
+  double rowY(int line) => (s.m0 + line - 1) * _gridLineH;
+
+  // Right-aligned amounts end where their column box ends. Anchoring the right
+  // edge (instead of a fixed-width box) keeps a large font on one line.
+  double rightEdge(int startCol, int nextCol) {
     final cols = nextCol - startCol - 1;
-    return (cols > 2 ? cols : 12) * charW;
+    return colX(startCol) + (cols > 2 ? cols : 12) * _gridCharW;
   }
+
+  pw.Widget leftText(int col, int line, String text) => pw.Positioned(
+    left: colX(col),
+    top: rowY(line),
+    child: pw.Text(text, style: style),
+  );
+
+  pw.Widget rightText(int col, int nextCol, int line, String text) =>
+      pw.Positioned(
+        right: pageW - rightEdge(col, nextCol),
+        top: rowY(line),
+        child: pw.Text(text, style: style),
+      );
 
   doc.addPage(
     pw.Page(
-      pageFormat: PdfPageFormat(pageW, pageH),
+      pageFormat: pageFormat,
       margin: pw.EdgeInsets.zero,
       build: (pw.Context _) {
         return pw.Stack(
+          overflow: pw.Overflow.visible,
           children: <pw.Widget>[
             for (final r in model.rows) ...<pw.Widget>[
-              pw.Positioned(
-                left: colX(s.k1),
-                top: (s.m0 + r.lineNumber - 1) * lineH,
-                child: pw.Text(
-                  r.lineNumber.toString().padLeft(2, '0'),
-                  style: style,
-                ),
+              leftText(
+                s.k1,
+                r.lineNumber,
+                r.lineNumber.toString().padLeft(2, '0'),
               ),
-              pw.Positioned(
-                left: colX(s.k2),
-                top: (s.m0 + r.lineNumber - 1) * lineH,
-                child: pw.Text(r.tanggal, style: style),
-              ),
-              pw.Positioned(
-                left: colX(s.k3),
-                top: (s.m0 + r.lineNumber - 1) * lineH,
-                child: pw.Text(r.kodeTrx, style: style),
-              ),
-              pw.Positioned(
-                left: colX(s.k4),
-                top: (s.m0 + r.lineNumber - 1) * lineH,
-                child: pw.Container(
-                  width: rightBoxWidth(s.k4, s.k5),
-                  alignment: pw.Alignment.centerRight,
-                  child: pw.Text(r.setor, style: style),
-                ),
-              ),
-              pw.Positioned(
-                left: colX(s.k5),
-                top: (s.m0 + r.lineNumber - 1) * lineH,
-                child: pw.Container(
-                  width: rightBoxWidth(s.k5, s.k6),
-                  alignment: pw.Alignment.centerRight,
-                  child: pw.Text(r.ambil, style: style),
-                ),
-              ),
-              pw.Positioned(
-                left: colX(s.k6),
-                top: (s.m0 + r.lineNumber - 1) * lineH,
-                child: pw.Container(
-                  width: rightBoxWidth(s.k6, s.k7),
-                  alignment: pw.Alignment.centerRight,
-                  child: pw.Text(r.saldo, style: style),
-                ),
-              ),
-              pw.Positioned(
-                left: colX(s.k7),
-                top: (s.m0 + r.lineNumber - 1) * lineH,
-                child: pw.Text(r.paraf, style: style),
-              ),
+              leftText(s.k2, r.lineNumber, r.tanggal),
+              leftText(s.k3, r.lineNumber, r.kodeTrx),
+              rightText(s.k4, s.k5, r.lineNumber, r.setor),
+              rightText(s.k5, s.k6, r.lineNumber, r.ambil),
+              rightText(s.k6, s.k7, r.lineNumber, r.saldo),
+              leftText(s.k7, r.lineNumber, r.paraf),
             ],
           ],
         );

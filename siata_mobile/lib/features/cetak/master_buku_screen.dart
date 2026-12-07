@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 import '../../core/db/app_database.dart';
 import '../../core/result.dart';
 import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/adaptive_fill_layout.dart';
 import '../../core/widgets/design_system.dart';
 import '../../core/widgets/number_field.dart';
 import '../../core/widgets/siata_dialogs.dart';
@@ -359,26 +360,13 @@ class _MasterBukuScreenState extends ConsumerState<MasterBukuScreen> {
                     canChangePageFormat: false,
                     canChangeOrientation: false,
                   );
-            final scale = MediaQuery.textScalerOf(context).scale(1.0);
-            if (box.maxHeight < 660 * scale) {
-              return SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    headerCard,
-                    if (_pdfBytes == null)
-                      previewArea
-                    else
-                      SizedBox(height: 280, child: previewArea),
-                  ],
-                ),
-              );
-            }
-            return Column(
-              children: <Widget>[
-                headerCard,
-                Expanded(child: previewArea),
-              ],
+            return AdaptiveFillLayout(
+              compactBelow: 660,
+              header: headerCard,
+              body: previewArea,
+              compactBody: _pdfBytes == null
+                  ? previewArea
+                  : SizedBox(height: 280, child: previewArea),
             );
           },
         ),

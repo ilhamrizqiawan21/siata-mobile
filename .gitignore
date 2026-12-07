@@ -12,3 +12,6 @@ readme.txt
 Thumbs.db
 .idea/
 .vscode/
+
+# Local development SDKs
+.tooling/

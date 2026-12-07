@@ -6,6 +6,7 @@ import '../../core/db/app_database.dart';
 import '../../core/format/money.dart';
 import '../../core/result.dart';
 import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/adaptive_fill_layout.dart';
 import '../../core/widgets/design_system.dart';
 import '../../core/widgets/enter_next_form.dart';
 import '../../core/widgets/siata_dialogs.dart';
@@ -359,23 +360,14 @@ class _NasabahScreenState extends ConsumerState<NasabahScreen> {
               ),
             );
 
-            final scale = MediaQuery.textScalerOf(context).scale(1.0);
-            final compact = box.maxHeight < 600 * scale;
-            if (compact) {
-              return SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[toolbar, tableContent, navBar, footer],
-                ),
-              );
-            }
-            return Column(
-              children: <Widget>[
-                toolbar,
-                Expanded(child: tableContent),
-                navBar,
-                footer,
-              ],
+            return AdaptiveFillLayout(
+              compactBelow: 600,
+              header: toolbar,
+              body: tableContent,
+              footer: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[navBar, footer],
+              ),
             );
           },
         ),

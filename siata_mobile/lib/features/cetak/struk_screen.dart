@@ -9,6 +9,7 @@ import '../../core/format/money.dart';
 import '../../core/result.dart';
 import '../../core/session.dart';
 import '../../core/theme/design_tokens.dart';
+import '../../core/widgets/adaptive_fill_layout.dart';
 import '../../core/widgets/design_system.dart';
 import '../../core/widgets/siata_dialogs.dart';
 import 'cetak_service.dart';
@@ -202,28 +203,14 @@ class _StrukScreenState extends ConsumerState<StrukScreen> {
                 onPressed: () => context.pop(),
               ),
             );
-            final scale = MediaQuery.textScalerOf(context).scale(1.0);
-            if (box.maxHeight < 480 * scale) {
-              return SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    headerCard,
-                    if (!_loading && _pdfBytes != null)
-                      SizedBox(height: 260, child: previewArea)
-                    else
-                      previewArea,
-                    closeFooter,
-                  ],
-                ),
-              );
-            }
-            return Column(
-              children: <Widget>[
-                headerCard,
-                Expanded(child: previewArea),
-                closeFooter,
-              ],
+            return AdaptiveFillLayout(
+              compactBelow: 480,
+              header: headerCard,
+              body: previewArea,
+              compactBody: !_loading && _pdfBytes != null
+                  ? SizedBox(height: 260, child: previewArea)
+                  : previewArea,
+              footer: closeFooter,
             );
           },
         ),

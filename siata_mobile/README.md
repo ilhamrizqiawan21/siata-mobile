@@ -1,17 +1,7 @@
-# siata_mobile
+# SIATA Mobile
 
-A new Flutter project.
+Kode Flutter aplikasi SIATA Mobile untuk Android dan iOS.
 
-## Getting Started
+Panduan setup, perintah verifikasi, batasan proyek, dan status environment ada di [README repository](../README.md). Aturan engineering ada di [GEMINI.md](../GEMINI.md).
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Dari root repository, jalankan `bash scripts/check-dev.sh` untuk memeriksa kesiapan development.
