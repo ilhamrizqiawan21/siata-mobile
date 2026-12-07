@@ -51,6 +51,12 @@ android {
         }
     }
 
+    // lintVital crashes (NoSuchMethodError in JavaDocParser) while analysing the
+    // image_picker_android plugin; skip it for release builds.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             signingConfig = if (keystorePropertiesFile.exists()) {
